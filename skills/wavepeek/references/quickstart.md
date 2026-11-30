@@ -58,13 +58,9 @@ Set `XCELIUM_HOME` to that installation before building:
 cargo install wavepeek --features shm
 ```
 
-Keep the selected installation available at runtime. If its `libsst2.so` has a
-SONAME, configure the dynamic loader to find the same library. For example:
+Keep the selected installation available at runtime. If its `libsst2.so` has an ELF SONAME, configure the loader before the first run. See [Runtime setup for SHM and WDB](#runtime-setup-for-shm-and-wdb).
 
 ```bash
-mkdir -p "$HOME/.local/lib/wavepeek-shm"
-ln -sfn "$XCELIUM_HOME/tools/lib/64bit/libsst2.so" "$HOME/.local/lib/wavepeek-shm/libsst2.so"
-export LD_LIBRARY_PATH="$HOME/.local/lib/wavepeek-shm${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 wavepeek info --waves recording.shm
 ```
 
@@ -96,13 +92,44 @@ Pass the directory that contains `vwdb_info.json` and the design components. See
 
 ## Install with WDB
 
-WDB support requires Linux x86_64 GNU, a C++17 compiler, binutils, and a compatible Vivado reader. Set `XILINX_VIVADO` to the Vivado installation before building. Use the same installation at runtime:
+WDB support requires Linux x86_64 GNU, a C++17 compiler, binutils, and a compatible Vivado reader. Set `XILINX_VIVADO` to the Vivado installation before building.
 
 ```bash
 cargo install wavepeek --features wdb
+```
+
+Configure the same installation before the first run. See [Runtime setup for SHM and WDB](#runtime-setup-for-shm-and-wdb).
+
+```bash
+wavepeek info --waves recording.wdb
+```
+
+## Runtime setup for SHM and WDB
+
+Export the variables for your reader once per shell session. Subsequent `wavepeek` commands in that shell inherit them.
+
+### SHM
+
+If the selected `libsst2.so` has an ELF SONAME, set `XCELIUM_HOME` to the installation used for the build and create the symlink once. This exposes the reader without also exposing Xcelium's bundled C++ runtime.
+
+```bash
+mkdir -p "$HOME/.local/lib/wavepeek-shm"
+ln -sfn "$XCELIUM_HOME/tools/lib/64bit/libsst2.so" "$HOME/.local/lib/wavepeek-shm/libsst2.so"
+```
+
+Add the symlink directory to the loader search path in each shell:
+
+```bash
+export LD_LIBRARY_PATH="$HOME/.local/lib/wavepeek-shm${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
+
+### WDB
+
+Set `XILINX_VIVADO` to the installation used for the build before running these commands in a new shell. Set `RDI_DATADIR` to its data directory. Add its library directory if the loader does not already find the required libraries there.
+
+```bash
 export RDI_DATADIR="$XILINX_VIVADO/data"
 export LD_LIBRARY_PATH="$XILINX_VIVADO/lib/lnx64.o${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-wavepeek info --waves recording.wdb
 ```
 
 ## Setup skill

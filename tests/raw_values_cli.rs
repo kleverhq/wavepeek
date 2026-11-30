@@ -58,7 +58,7 @@ fn raw_values_match_in_all_output_modes_on_vcd_and_fst() {
 0c
 b00111100 b
 r0.5 r
-sok s
+s2.5 s
 #5
 1c
 r2.5 r
@@ -68,13 +68,14 @@ swait\040\"ack\"\n\\\000 s
 s s
 #15
 1c
+s8'h3c s
 "#,
     );
     let fst = convert_to_fst(&vcd);
     let at = [
         "value",
         "--at",
-        "5ns,10ns,5ns",
+        "5ns,10ns,15ns,5ns",
         "--signals",
         "bits,temp,msg,bits",
     ];
@@ -107,6 +108,7 @@ s s
                 at.as_slice(),
                 "@5ns bits=8'h3c temp=2.5 msg=\"wait \\\"ack\\\"\\n\\\\\\u0000\" bits=8'h3c\n\
                  @10ns bits=8'h3c temp=2.5 msg=\"\" bits=8'h3c\n\
+                 @15ns bits=8'h3c temp=2.5 msg=\"8'h3c\" bits=8'h3c\n\
                  @5ns bits=8'h3c temp=2.5 msg=\"wait \\\"ack\\\"\\n\\\\\\u0000\" bits=8'h3c\n",
                 "signals",
             ),
@@ -117,7 +119,7 @@ s s
             ),
             (
                 extract.as_slice(),
-                "@5ns sample@4ns bits=8'h3c temp=0.5 msg=\"ok\" bits=8'h3c\n",
+                "@5ns sample@4ns bits=8'h3c temp=0.5 msg=\"2.5\" bits=8'h3c\n",
                 "payload",
             ),
         ] {
@@ -144,7 +146,7 @@ s s
             let (real, text) = if column == "payload" {
                 assert_eq!(rows[0]["source"], "transfer");
                 assert_eq!(rows[0]["sample_time"], "4ns");
-                ("0.5", "ok")
+                ("0.5", "2.5")
             } else {
                 ("2.5", "wait \"ack\"\n\\\0")
             };
@@ -158,7 +160,47 @@ s s
                     {"path":"top.bits","relative_path":"bits","value":"8'h3c"}
                 ])
             );
+            if args[0] == "value" {
+                assert_eq!(
+                    rows[2]["signals"][2],
+                    json!({"path":"top.msg","relative_path":"msg","value":"8'h3c","value_kind":"string"})
+                );
+            }
         }
+
+        let output = run(
+            wave,
+            &[
+                "change",
+                "--signals",
+                "temp,msg",
+                "--on",
+                "*",
+                "--sample-mode",
+                "native",
+                "--row-mode",
+                "sparse",
+                "--row-values",
+                "delta",
+            ],
+            &["--json"],
+        );
+        assert!(output.status.success(), "{output:?}");
+        let result = records(&output);
+        let rows = result[0]["data"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0]["signals"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            rows[1..],
+            [
+                json!({"time":"10ns","sample_time":"10ns","signals":[
+                    {"path":"top.msg","relative_path":"msg","value":"","value_kind":"string"}
+                ]}),
+                json!({"time":"15ns","sample_time":"15ns","signals":[
+                    {"path":"top.msg","relative_path":"msg","value":"8'h3c","value_kind":"string"}
+                ]}),
+            ]
+        );
     }
 }
 
@@ -322,6 +364,50 @@ fn typed_payload_read_errors_preserve_point_atomicity_and_range_streaming() {
                 if mode == "--jsonl" {
                     assert_eq!(fatal["seq"], 0);
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn missing_typed_samples_fail_at_point_and_range() {
+    let directory = tempfile::tempdir().unwrap();
+    let vcd = write_vcd(
+        directory.path(),
+        "#0\n0c\n#5\n1c\n#6\nr0.0 r\ns s\n#10\n0c\n",
+    );
+    for signal in ["temp", "msg"] {
+        let point = ["value", "--at", "6ns,5ns", "--signals", signal];
+        let change = ["change", "--on", "posedge clk", "--signals", signal];
+        let extract = [
+            "extract",
+            "generic",
+            "--on",
+            "posedge clk",
+            "--when",
+            "1",
+            "--payload",
+            signal,
+        ];
+        for (args, is_range) in [
+            (point.as_slice(), false),
+            (&change[..], true),
+            (&extract[..], true),
+        ] {
+            let output = run(&vcd, args, &["--jsonl"]);
+            assert_eq!(output.status.code(), Some(1), "{output:?}");
+            let stream = records(&output);
+            let fatal = stream.last().unwrap();
+            assert_eq!(fatal["type"], "fatal");
+            assert_eq!(fatal["code"], "WPK-F0004");
+            assert_eq!(
+                fatal["message"],
+                format!("signal 'top.{signal}' has no value at or before requested time")
+            );
+            assert_eq!(fatal["seq"], usize::from(is_range));
+            assert_eq!(stream.len(), 1 + usize::from(is_range));
+            if is_range {
+                assert_eq!(stream[0]["type"], "begin");
             }
         }
     }

@@ -43,7 +43,7 @@ FSDB modport and interface-reference scopes use the normalized scope kind `inter
 
 This means an FSDB file can be far smaller than a VCD file and still take seconds per independent command. The requested value lookup itself may not be the expensive step; repeated setup can dominate.
 
-FSDB real and ASCII string values support the existing expression operations in `property`, `iff` and `when`. Bit-oriented value rows and extraction payloads require integral data.
+FSDB supports recorded real and ASCII string samples. Use them in [raw output](machine-output.md) and in expressions.
 
 ## SHM
 
@@ -53,11 +53,7 @@ reader through `XCELIUM_HOME`; see [Quickstart](quickstart.md#install-with-shm).
 Keep the complete directory available throughout the query. Individual components
 and browser uploads are unsupported.
 
-SHM uses the same native commands and output formats as VCD/FST. Integral values,
-real/string expressions, and recorded event occurrences use the shared query
-engine. Available declaration metadata depends on the recording and reader:
-signedness and enumeration labels are unavailable, and VCD conversion can expose
-`wire`, `reg`, and parameter declarations as generic `bit_vector` kinds.
+SHM uses the same native commands and output formats as VCD/FST. The reader supplies integral values, reals, ASCII strings, and recorded event occurrences. Available declaration metadata depends on the recording and reader. Signedness and enumeration labels are unavailable. VCD conversion can expose `wire`, `reg`, and parameter declarations as generic `bit_vector` kinds.
 
 Recorded start bounds can differ between converted formats. `info` reports the
 SHM reader's bounds; an earlier start can add an initial row to `change` output.
@@ -70,7 +66,7 @@ histories and window; use measurements from your design to compare SHM with FSDB
 
 WavePeek reads Questa waveform log files with the `wlf` feature. Ondas recognizes the `.wlf` extension without case sensitivity. See [Quickstart](quickstart.md#install-with-wlf) for setup.
 
-Read values with the same commands as for VCD and FST. Expressions can use supported reals, ASCII strings, and named events. Bit-oriented output requires integral values. If recording started late, a signal has no value until its first recorded sample.
+Read values with the same commands as for VCD and FST. The reader supplies supported reals, ASCII strings, and named events. If recording started late, a signal has no value until its first recorded sample.
 
 ## VWDB
 
@@ -84,7 +80,7 @@ WavePeek uses the recorded widths, values, and enum labels supplied by Ondas. Dy
 
 WDB is the Vivado waveform database file format. Use a native build with `--features wdb` and the compatible runtime from [Quickstart](quickstart.md#install-with-wdb).
 
-The hierarchy can include compiler-generated scopes and declarations without recorded values. Use `scope` and `signal` to get paths from the recording. WDB enum labels can be used in expressions when the recording supplies the enum table.
+The hierarchy can include compiler-generated scopes and declarations without recorded values. Use `scope` and `signal` to get paths from the recording. WDB enum labels can be used in expressions when the recording supplies the enum table. The reader supplies recorded real values and static one-dimensional VHDL character arrays as strings.
 
 Selecting a dynamic SystemVerilog string or a named event returns an unsupported-signal error. Changing unsigned 129-bit enums can return a stale value. See the [Ondas WDB reader limits](https://github.com/kleverhq/ondas/blob/v3.0.2/docs/wdb-reader.md#declaration-support-does-not-establish-recording-support).
 

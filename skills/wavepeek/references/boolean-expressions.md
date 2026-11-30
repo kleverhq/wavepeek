@@ -19,8 +19,7 @@ Boolean expressions operate on typed operands. Operands may carry 2-state or
 Dump-derived operands use the encoding, width and type metadata supplied by
 Ondas. Supported expression operations on integral, real and ASCII string
 values apply to every supported input format.
-The bit-oriented `value`, `change` row values and extraction payloads do not
-accept real or string values.
+See [machine output](machine-output.md) for the format of raw sampled values.
 
 - `bit-vector`
   - `bit` - width `1`, sign `unsigned`, states `2-state`

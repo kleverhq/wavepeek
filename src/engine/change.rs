@@ -311,7 +311,7 @@ fn run_with_sink<S: ChangeSnapshotSink + ?Sized>(
             )?;
             if emit_row(
                 &requested_signals,
-                &samples,
+                samples,
                 &mut previous_values,
                 args.row_mode,
                 args.row_values,
@@ -400,8 +400,8 @@ fn sample_requested(
 #[allow(clippy::too_many_arguments)]
 fn emit_row<S: ChangeSnapshotSink + ?Sized>(
     requested_signals: &[RequestedSignal],
-    current_samples: &[Option<RawValue>],
-    previous_values: &mut [Option<RawValue>],
+    current_samples: Vec<Option<RawValue>>,
+    previous_values: &mut Vec<Option<RawValue>>,
     row_mode: RowMode,
     row_values: RowValues,
     max_entries: Option<usize>,
@@ -415,7 +415,7 @@ fn emit_row<S: ChangeSnapshotSink + ?Sized>(
     let changed = if track_changes {
         previous_values
             .iter()
-            .zip(current_samples)
+            .zip(&current_samples)
             .map(|(previous, current)| previous != current)
             .collect::<Vec<_>>()
     } else {
@@ -431,7 +431,7 @@ fn emit_row<S: ChangeSnapshotSink + ?Sized>(
     };
     let snapshot = build_snapshot(
         requested_signals,
-        current_samples,
+        &current_samples,
         changed_columns,
         timestamp,
         sample_time,
@@ -442,7 +442,7 @@ fn emit_row<S: ChangeSnapshotSink + ?Sized>(
     }
     sink.emit(snapshot)?;
     if track_changes {
-        previous_values.clone_from_slice(current_samples);
+        *previous_values = current_samples;
     }
     *emitted += 1;
     Ok(false)

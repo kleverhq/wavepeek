@@ -59,7 +59,7 @@ wavepeek value --waves dump.fst \
   --signals state,pc,instr_valid
 ```
 
-Human output is compact and uses normalized SystemVerilog-style values:
+Human output uses SystemVerilog literals for integral signals.
 
 ```text
 @120ns state=4'h3 pc=32'h00001040 instr_valid=1'h1

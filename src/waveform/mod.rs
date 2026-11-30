@@ -47,8 +47,7 @@ impl std::fmt::Debug for Waveform<'_> {
 #[derive(Clone, Copy)]
 enum SignalLookupKind {
     Direct,
-    Raw,
-    Expression,
+    Typed,
 }
 
 const MAX_SIGNAL_SUGGESTIONS: usize = 5;
@@ -266,7 +265,7 @@ impl<'report> Waveform<'report> {
         let kind = if integral_only {
             SignalLookupKind::Direct
         } else {
-            SignalLookupKind::Raw
+            SignalLookupKind::Typed
         };
         self.backend
             .resolve_raw_signal(selector, scope, integral_only)
@@ -317,7 +316,7 @@ impl<'report> Waveform<'report> {
                 self.missing_signal_diagnostic(
                     selector,
                     scope,
-                    SignalLookupKind::Expression,
+                    SignalLookupKind::Typed,
                     true,
                     error,
                 )
@@ -400,7 +399,7 @@ impl<'report> Waveform<'report> {
         };
         match kind {
             SignalLookupKind::Direct => self.resolve_signals(std::slice::from_ref(path)).is_ok(),
-            SignalLookupKind::Raw | SignalLookupKind::Expression => true,
+            SignalLookupKind::Typed => true,
         }
     }
 

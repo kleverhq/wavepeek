@@ -388,7 +388,7 @@ impl OndasBackend {
         let selector =
             ondas::SignalSelector::parse(selector).map_err(|error| lookup_error(error.into()))?;
         let selected = self.resolve_selector(&selector, scope)?;
-        resolve_expression(&selected)
+        resolve_expression(&selected, true)
     }
 
     pub(super) fn resolve_raw_signal(
@@ -410,7 +410,7 @@ impl OndasBackend {
         }
         Ok(RawSignal {
             selector: selected.selector(),
-            expression: resolve_expression(&selected)?,
+            expression: resolve_expression(&selected, false)?,
         })
     }
 
@@ -423,34 +423,45 @@ impl OndasBackend {
             .iter()
             .map(|entry| entry.expression.signal)
             .collect::<Vec<_>>();
-        let rows = if let [time] = times {
-            vec![
-                self.inner
-                    .samples(&signals, Time::from_ticks(*time))
-                    .map_err(|error| read_error(&self.path, "read samples from", error))?,
-            ]
-        } else {
-            self.read_sample_batch(&signals, times)?
-                .into_iter()
-                .map(|(_, samples)| samples)
-                .collect()
-        };
-        rows.iter()
+        self.read_point_rows(&signals, times)?
+            .iter()
             .map(|samples| {
                 resolved
                     .iter()
                     .zip(samples)
-                    .map(|(signal, sample)| raw_sample(&signal.expression, sample.as_ref()))
+                    .map(|(signal, sample)| {
+                        let resolved = &signal.expression;
+                        raw_sample(&resolved.path, resolved.expr_type.width, sample.as_ref())?
+                            .ok_or_else(|| super::missing_raw_value(&resolved.path))
+                    })
                     .collect()
             })
             .collect()
     }
 
-    fn read_sample_batch(
+    fn read_point_rows(
         &mut self,
         signals: &[ondas::Signal],
         times: &[u64],
-    ) -> Result<Vec<(Time, Vec<ondas::Sample>)>, WavepeekError> {
+    ) -> Result<Vec<Vec<ondas::Sample>>, WavepeekError> {
+        if !signals.is_empty()
+            && self
+                .inner
+                .metadata()
+                .time_span()
+                .is_some_and(|span| times.iter().any(|time| *time < span.first().ticks()))
+        {
+            return Err(WavepeekError::Internal(
+                "query time is before first dump timestamp".into(),
+            ));
+        }
+        if let [time] = times {
+            return self
+                .inner
+                .samples(signals, Time::from_ticks(*time))
+                .map(|samples| vec![samples])
+                .map_err(|error| read_error(&self.path, "read samples from", error));
+        }
         let times = times
             .iter()
             .copied()
@@ -458,6 +469,7 @@ impl OndasBackend {
             .collect::<Vec<_>>();
         self.inner
             .samples_at(signals, &times)
+            .map(|rows| rows.into_iter().map(|(_, samples)| samples).collect())
             .map_err(|error| read_error(&self.path, "read samples from", error))
     }
 
@@ -489,27 +501,8 @@ impl OndasBackend {
         resolved: &[ResolvedSignal],
         time: u64,
     ) -> Result<Vec<SampledSignalState>, WavepeekError> {
-        if !resolved.is_empty()
-            && self
-                .inner
-                .metadata()
-                .time_span()
-                .is_some_and(|span| time < span.first().ticks())
-        {
-            return Err(WavepeekError::Internal(
-                "query time is before first dump timestamp".into(),
-            ));
-        }
-        let signals = resolved
-            .iter()
-            .map(|entry| entry.signal)
-            .collect::<Vec<_>>();
-        let values = self.values(&signals, time)?;
-        resolved
-            .iter()
-            .zip(&values)
-            .map(|(signal, value)| sampled_signal(signal, value.as_ref().map(Value::as_ref)))
-            .collect()
+        let mut rows = self.sample_resolved_optional_at_times(resolved, &[time])?;
+        Ok(rows.pop().expect("point query returns one row"))
     }
 
     #[cfg(test)]
@@ -518,28 +511,17 @@ impl OndasBackend {
         resolved: &[ResolvedSignal],
         times: &[u64],
     ) -> Result<Vec<Vec<SampledSignalState>>, WavepeekError> {
-        if !resolved.is_empty()
-            && self
-                .inner
-                .metadata()
-                .time_span()
-                .is_some_and(|span| times.iter().any(|time| *time < span.first().ticks()))
-        {
-            return Err(WavepeekError::Internal(
-                "query time is before first dump timestamp".into(),
-            ));
-        }
         let signals = resolved
             .iter()
             .map(|entry| entry.signal)
             .collect::<Vec<_>>();
-        let rows = self.read_sample_batch(&signals, times)?;
+        let rows = self.read_point_rows(&signals, times)?;
         rows.iter()
-            .map(|(_, samples)| {
+            .map(|samples| {
                 resolved
                     .iter()
                     .zip(samples)
-                    .map(|(signal, sample)| sampled_signal(signal, sample_value(sample.as_ref())))
+                    .map(|(signal, sample)| sampled_signal(signal, sample.as_ref()))
                     .collect()
             })
             .collect()
@@ -600,18 +582,22 @@ impl OndasBackend {
 
 fn resolve_expression(
     selected: &ondas::ResolvedSelector<'_>,
+    include_enum_labels: bool,
 ) -> Result<ExprResolvedSignal, SignalResolutionError> {
     let signal = selected.signal();
     let path = logical_selector(&selected.selector());
-    let mut expr_type =
-        expression_type(&selected.declaration(), signal).ok_or_else(|| unsupported(&path))?;
-    if let Some((msb, lsb)) = selected.projection() {
+    let projection = selected.projection();
+    let mut expr_type = expression_type(
+        &selected.declaration(),
+        signal,
+        include_enum_labels && projection.is_none(),
+    )
+    .ok_or_else(|| unsupported(&path))?;
+    if let Some((msb, lsb)) = projection {
         expr_type.width = msb - lsb + 1;
         expr_type.kind = ExprTypeKind::BitVector;
         expr_type.storage = ExprStorage::PackedVector;
         expr_type.is_signed = false;
-        expr_type.enum_type_id = None;
-        expr_type.enum_labels = None;
     }
     Ok(ExprResolvedSignal {
         path,
@@ -621,20 +607,22 @@ fn resolve_expression(
 }
 
 fn raw_sample(
-    resolved: &ExprResolvedSignal,
+    path: &str,
+    width: u32,
     sample: SampleRef<'_>,
-) -> Result<RawValue, WavepeekError> {
-    match sample_value(sample) {
-        Some(ValueRef::Bits(bits)) => Ok(RawValue::Bits {
-            width: resolved.expr_type.width,
+) -> Result<Option<RawValue>, WavepeekError> {
+    let value = match sample_value(sample) {
+        Some(ValueRef::Bits(bits)) => RawValue::Bits {
+            width,
             bits: interpreted_bits(bits),
-        }),
-        Some(ValueRef::Real(value)) => Ok(RawValue::real(value)),
-        Some(ValueRef::String(value)) => Ok(RawValue::String(value.to_owned())),
-        Some(ValueRef::Event { .. }) => Ok(RawValue::event()),
-        None => Err(super::missing_raw_value(&resolved.path)),
-        _ => Err(unsupported(&resolved.path)),
-    }
+        },
+        Some(ValueRef::Real(value)) => RawValue::real(value),
+        Some(ValueRef::String(value)) => RawValue::String(value.to_owned()),
+        Some(ValueRef::Event { .. }) => RawValue::event(),
+        None => return Ok(None),
+        _ => return Err(unsupported(path)),
+    };
+    Ok(Some(value))
 }
 
 fn logical_selector(selector: &ondas::SignalSelector) -> String {
@@ -710,7 +698,11 @@ fn interpreted_bits(bits: ondas::BitsRef<'_>) -> String {
     super::normalize_raw_bits(bits.to_string())
 }
 
-fn expression_type(variable: &ondas::Variable<'_>, signal: ondas::Signal) -> Option<ExprType> {
+fn expression_type(
+    variable: &ondas::Variable<'_>,
+    signal: ondas::Signal,
+    include_enum_labels: bool,
+) -> Option<ExprType> {
     let enumeration = variable.enumeration();
     let mut ty = expression_value_type(
         signal.encoding(),
@@ -719,19 +711,18 @@ fn expression_type(variable: &ondas::Variable<'_>, signal: ondas::Signal) -> Opt
         variable.logic_domain(),
         enumeration.is_some(),
     )?;
-    ty.enum_type_id = enumeration
-        .as_ref()
-        .and_then(|value| value.name())
-        .map(str::to_owned);
-    ty.enum_labels = enumeration.map(|value| {
-        value
-            .variants()
-            .map(|variant| EnumLabelInfo {
-                name: variant.label.to_owned(),
-                bits: variant.encoded.to_string(),
-            })
-            .collect()
-    });
+    if include_enum_labels && let Some(enumeration) = enumeration {
+        ty.enum_type_id = enumeration.name().map(str::to_owned);
+        ty.enum_labels = Some(
+            enumeration
+                .variants()
+                .map(|variant| EnumLabelInfo {
+                    name: variant.label.to_owned(),
+                    bits: variant.encoded.to_string(),
+                })
+                .collect(),
+        );
+    }
     Some(ty)
 }
 
@@ -835,11 +826,10 @@ fn sample_value(sample: SampleRef<'_>) -> Option<ValueRef<'_>> {
 #[cfg(test)]
 fn sampled_signal(
     signal: &ResolvedSignal,
-    value: Option<ValueRef<'_>>,
+    sample: SampleRef<'_>,
 ) -> Result<SampledSignalState, WavepeekError> {
-    let bits = match value {
-        Some(ValueRef::Bits(bits)) => Some(interpreted_bits(bits)),
-        Some(ValueRef::Event { .. }) => Some(String::new()),
+    let bits = match raw_sample(&signal.path, signal.width, sample)? {
+        Some(RawValue::Bits { bits, .. }) => Some(bits),
         None => None,
         _ => return Err(unsupported(&signal.path)),
     };

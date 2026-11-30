@@ -617,6 +617,15 @@ fn fsdb_hierarchy_datatype_enum_metadata_drives_expression_type() {
     })
     .collect();
     assert_eq!(resolved.expr_type.enum_labels, Some(labels));
+
+    let raw = backend
+        .resolve_raw_signal("system.mvsim_flag.assertControlType", None, false)
+        .unwrap();
+    assert_eq!(raw.expression.signal, resolved.signal);
+    assert_eq!(raw.expression.expr_type.kind, ExprTypeKind::EnumCore);
+    assert_eq!(raw.expression.expr_type.width, 2);
+    assert!(raw.expression.expr_type.enum_type_id.is_none());
+    assert!(raw.expression.expr_type.enum_labels.is_none());
 }
 
 #[test]

@@ -169,7 +169,7 @@ impl<S: ApbEventSink + ?Sized> ExtractRowSink for GenericToApbSink<'_, S> {
             .iter()
             .zip(row.payload.iter())
             .find(|(standard, _)| standard.as_str() == "pwrite")
-            .map(|(_, payload)| direction_from_pwrite(payload.value.as_str()))
+            .map(|(_, payload)| direction_from_pwrite(payload.value.text.as_str()))
             .ok_or_else(|| {
                 WavepeekError::Internal("APB event has no pwrite payload".to_string())
             })?;
@@ -182,7 +182,7 @@ impl<S: ApbEventSink + ?Sized> ExtractRowSink for GenericToApbSink<'_, S> {
             .map(|(payload, standard)| ApbEventPayload {
                 standard: standard.clone(),
                 path: payload.path,
-                value: payload.value,
+                value: payload.value.text,
             })
             .collect();
 

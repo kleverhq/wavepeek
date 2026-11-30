@@ -186,7 +186,7 @@ impl<S: AtbEventSink + ?Sized> ExtractRowSink for GenericToAtbSink<'_, S> {
                 standard: standard.clone(),
                 display: payload.display,
                 path: payload.path,
-                value: payload.value,
+                value: payload.value.text,
             })
             .collect();
         self.sink.emit(AtbEvent {

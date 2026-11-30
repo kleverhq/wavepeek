@@ -9,14 +9,14 @@ use crate::expr::sema::{
     BoundEventKind, BoundInsideItem, BoundLogicalKind, BoundLogicalNode, BoundSelection,
 };
 use crate::expr::{
-    BoundEventExpr, BoundLogicalExpr, EventEvalFrame, ExprDiagnostic, ExprValuePayload,
-    SignalHandle, bind_event_expr_ast, bind_logical_expr_ast, eval_logical_expr_at,
-    event_matches_at, parse_event_expr_ast, parse_logical_expr_ast,
+    BoundEventExpr, BoundLogicalExpr, EventEvalFrame, ExprDiagnostic, ExprType, ExprTypeKind,
+    ExprValuePayload, SampledValue, SignalHandle, bind_event_expr_ast, bind_logical_expr_ast,
+    eval_logical_expr_at, event_matches_at, parse_event_expr_ast, parse_logical_expr_ast,
 };
 #[cfg(test)]
 use crate::waveform::ExprResolvedSignal;
-use crate::waveform::Waveform;
 use crate::waveform::expr_host::{RuntimeExpressionHost, WaveformExprHost};
+use crate::waveform::{RawValue, Waveform, normalize_raw_bits};
 
 pub(crate) type SharedWaveform<'report> = Rc<RefCell<Waveform<'report>>>;
 
@@ -83,6 +83,28 @@ pub(crate) fn event_expr_matches(
     frame: &EventEvalFrame<'_>,
 ) -> Result<bool, WavepeekError> {
     eval_with_waveform_errors(source, host, || event_matches_at(expr, host, frame))
+}
+
+pub(super) fn sample_raw_value(
+    host: &dyn RuntimeExpressionHost,
+    handle: SignalHandle,
+    ty: &ExprType,
+    timestamp: u64,
+    source: &str,
+) -> Result<Option<RawValue>, WavepeekError> {
+    if ty.kind == ExprTypeKind::Event {
+        eval_with_waveform_errors(source, host, || host.event_occurred(handle, timestamp))?;
+        return Ok(Some(RawValue::event()));
+    }
+    let value = eval_with_waveform_errors(source, host, || host.sample_value(handle, timestamp))?;
+    Ok(match value {
+        SampledValue::Integral { bits, .. } => bits.map(|bits| RawValue::Bits {
+            width: ty.width,
+            bits: normalize_raw_bits(bits),
+        }),
+        SampledValue::Real { value } => value.map(RawValue::real),
+        SampledValue::String { value } => value.map(RawValue::String),
+    })
 }
 
 pub(super) fn eval_with_waveform_errors<T>(

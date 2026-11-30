@@ -28,6 +28,7 @@ pub(crate) struct SignalListing {
     pub omitted_ambiguous_paths: Vec<String>,
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SampledSignal {
     pub path: String,
@@ -52,11 +53,42 @@ pub struct ResolvedSignal {
     pub(crate) selector: ondas::SignalSelector,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ExprResolvedSignal {
     pub path: String,
     pub signal: ondas::Signal,
     pub expr_type: ExprType,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RawSignal {
+    pub(crate) selector: ondas::SignalSelector,
+    pub(crate) expression: ExprResolvedSignal,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum RawValue {
+    Bits { width: u32, bits: String },
+    Real(u64),
+    String(String),
+}
+
+impl RawValue {
+    pub(crate) fn real(value: f64) -> Self {
+        // The raw output has one spelling for NaN and distinguishes both zeros.
+        Self::Real(if value.is_nan() {
+            f64::NAN.to_bits()
+        } else {
+            value.to_bits()
+        })
+    }
+
+    pub(crate) fn event() -> Self {
+        Self::Bits {
+            width: 0,
+            bits: String::new(),
+        }
+    }
 }
 
 // Stable machine-contract kind inventories intentionally exclude backend-specific

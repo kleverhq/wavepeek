@@ -24,9 +24,11 @@ use super::expr_host::RuntimeExpressionHost;
 use super::expr_query::{ExpressionQuery, ExpressionQueryTick};
 use super::ondas_error::{open_error, read_error};
 use super::selection::component_order;
+#[cfg(test)]
+use super::types::SampledSignalState;
 use super::types::{
-    ExprResolvedSignal, ResolvedSignal, SampledSignalState, ScopeEntry, SignalEntry, SignalListing,
-    WaveformMetadata,
+    ExprResolvedSignal, RawSignal, RawValue, ResolvedSignal, ScopeEntry, SignalEntry,
+    SignalListing, WaveformMetadata,
 };
 
 #[derive(Debug)]
@@ -386,23 +388,77 @@ impl OndasBackend {
         let selector =
             ondas::SignalSelector::parse(selector).map_err(|error| lookup_error(error.into()))?;
         let selected = self.resolve_selector(&selector, scope)?;
-        let signal = selected.signal();
-        let path = logical_selector(&selected.selector());
-        let mut expr_type =
-            expression_type(&selected.declaration(), signal).ok_or_else(|| unsupported(&path))?;
-        if let Some((msb, lsb)) = selected.projection() {
-            expr_type.width = msb - lsb + 1;
-            expr_type.kind = ExprTypeKind::BitVector;
-            expr_type.storage = ExprStorage::PackedVector;
-            expr_type.is_signed = false;
-            expr_type.enum_type_id = None;
-            expr_type.enum_labels = None;
+        resolve_expression(&selected)
+    }
+
+    pub(super) fn resolve_raw_signal(
+        &self,
+        selector: &str,
+        scope: Option<&str>,
+        integral_only: bool,
+    ) -> Result<RawSignal, SignalResolutionError> {
+        let selector =
+            ondas::SignalSelector::parse(selector).map_err(|error| lookup_error(error.into()))?;
+        let selected = self.resolve_selector(&selector, scope)?;
+        if integral_only
+            && !matches!(
+                selected.signal().encoding(),
+                Encoding::Bits { .. } | Encoding::Event
+            )
+        {
+            return Err(unsupported(&logical_selector(&selected.selector())).into());
         }
-        Ok(ExprResolvedSignal {
-            path,
-            signal,
-            expr_type,
+        Ok(RawSignal {
+            selector: selected.selector(),
+            expression: resolve_expression(&selected)?,
         })
+    }
+
+    pub(super) fn raw_samples_at(
+        &mut self,
+        resolved: &[RawSignal],
+        times: &[u64],
+    ) -> Result<Vec<Vec<RawValue>>, WavepeekError> {
+        let signals = resolved
+            .iter()
+            .map(|entry| entry.expression.signal)
+            .collect::<Vec<_>>();
+        let rows = if let [time] = times {
+            vec![
+                self.inner
+                    .samples(&signals, Time::from_ticks(*time))
+                    .map_err(|error| read_error(&self.path, "read samples from", error))?,
+            ]
+        } else {
+            self.read_sample_batch(&signals, times)?
+                .into_iter()
+                .map(|(_, samples)| samples)
+                .collect()
+        };
+        rows.iter()
+            .map(|samples| {
+                resolved
+                    .iter()
+                    .zip(samples)
+                    .map(|(signal, sample)| raw_sample(&signal.expression, sample.as_ref()))
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn read_sample_batch(
+        &mut self,
+        signals: &[ondas::Signal],
+        times: &[u64],
+    ) -> Result<Vec<(Time, Vec<ondas::Sample>)>, WavepeekError> {
+        let times = times
+            .iter()
+            .copied()
+            .map(Time::from_ticks)
+            .collect::<Vec<_>>();
+        self.inner
+            .samples_at(signals, &times)
+            .map_err(|error| read_error(&self.path, "read samples from", error))
     }
 
     fn values(
@@ -427,6 +483,7 @@ impl OndasBackend {
             .collect())
     }
 
+    #[cfg(test)]
     pub fn sample_resolved_optional(
         &mut self,
         resolved: &[ResolvedSignal],
@@ -455,6 +512,7 @@ impl OndasBackend {
             .collect()
     }
 
+    #[cfg(test)]
     pub fn sample_resolved_optional_at_times(
         &mut self,
         resolved: &[ResolvedSignal],
@@ -475,15 +533,7 @@ impl OndasBackend {
             .iter()
             .map(|entry| entry.signal)
             .collect::<Vec<_>>();
-        let times = times
-            .iter()
-            .copied()
-            .map(Time::from_ticks)
-            .collect::<Vec<_>>();
-        let rows = self
-            .inner
-            .samples_at(&signals, &times)
-            .map_err(|error| read_error(&self.path, "read samples from", error))?;
+        let rows = self.read_sample_batch(&signals, times)?;
         rows.iter()
             .map(|(_, samples)| {
                 resolved
@@ -545,6 +595,45 @@ impl OndasBackend {
         }
         let values = self.values(&[resolved.signal], time)?;
         Ok(matches!(values[0], Some(Value::Event { occurrences }) if occurrences > 0))
+    }
+}
+
+fn resolve_expression(
+    selected: &ondas::ResolvedSelector<'_>,
+) -> Result<ExprResolvedSignal, SignalResolutionError> {
+    let signal = selected.signal();
+    let path = logical_selector(&selected.selector());
+    let mut expr_type =
+        expression_type(&selected.declaration(), signal).ok_or_else(|| unsupported(&path))?;
+    if let Some((msb, lsb)) = selected.projection() {
+        expr_type.width = msb - lsb + 1;
+        expr_type.kind = ExprTypeKind::BitVector;
+        expr_type.storage = ExprStorage::PackedVector;
+        expr_type.is_signed = false;
+        expr_type.enum_type_id = None;
+        expr_type.enum_labels = None;
+    }
+    Ok(ExprResolvedSignal {
+        path,
+        signal,
+        expr_type,
+    })
+}
+
+fn raw_sample(
+    resolved: &ExprResolvedSignal,
+    sample: SampleRef<'_>,
+) -> Result<RawValue, WavepeekError> {
+    match sample_value(sample) {
+        Some(ValueRef::Bits(bits)) => Ok(RawValue::Bits {
+            width: resolved.expr_type.width,
+            bits: interpreted_bits(bits),
+        }),
+        Some(ValueRef::Real(value)) => Ok(RawValue::real(value)),
+        Some(ValueRef::String(value)) => Ok(RawValue::String(value.to_owned())),
+        Some(ValueRef::Event { .. }) => Ok(RawValue::event()),
+        None => Err(super::missing_raw_value(&resolved.path)),
+        _ => Err(unsupported(&resolved.path)),
     }
 }
 
@@ -618,18 +707,7 @@ fn visible_scope(scope: &ondas::Scope<'_>) -> bool {
 }
 
 fn interpreted_bits(bits: ondas::BitsRef<'_>) -> String {
-    let text = bits.to_string();
-    if text
-        .bytes()
-        .all(|byte| matches!(byte, b'0' | b'1' | b'x' | b'z'))
-    {
-        return text;
-    }
-    let mut bytes = text.into_bytes();
-    for byte in &mut bytes {
-        *byte = crate::logic::four_state(char::from(*byte)) as u8;
-    }
-    String::from_utf8(bytes).expect("four-state logic is ASCII")
+    super::normalize_raw_bits(bits.to_string())
 }
 
 fn expression_type(variable: &ondas::Variable<'_>, signal: ondas::Signal) -> Option<ExprType> {
@@ -754,6 +832,7 @@ fn sample_value(sample: SampleRef<'_>) -> Option<ValueRef<'_>> {
     }
 }
 
+#[cfg(test)]
 fn sampled_signal(
     signal: &ResolvedSignal,
     value: Option<ValueRef<'_>>,

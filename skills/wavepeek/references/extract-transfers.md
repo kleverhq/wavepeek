@@ -18,6 +18,8 @@ $ wavepeek extract generic --waves dump.fst \
 
 `--on` selects the clock edge. `--when` and `--payload` are evaluated immediately before that edge. The command emits one row only when the predicate is true.
 
+`--payload` accepts integral signals, real signals, and ASCII string signals when the reader supplies those samples. It also accepts raw events. See [machine output](machine-output.md) for the sampled value format.
+
 The same pattern works for enables, FIFO pushes and pops, request/acknowledge pairs, and other clocked events:
 
 ```text

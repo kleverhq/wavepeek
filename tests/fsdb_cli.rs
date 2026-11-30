@@ -843,7 +843,7 @@ fn fsdb_value_uses_previous_sample_and_reports_missing_initial_value() {
 }
 
 #[test]
-fn fsdb_value_rejects_non_bit_vector_signal() {
+fn fsdb_value_reads_and_suggests_real_signals() {
     let fixtures = GeneratedFsdbFixtures::new();
     let fixture = path_str(&fixtures.value_real());
 
@@ -860,12 +860,8 @@ fn fsdb_value_rejects_non_bit_vector_signal() {
             "0ns",
         ])
         .assert()
-        .failure()
-        .code(1)
-        .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains(
-            "signal 'top.temp' has unsupported non-bit-vector encoding",
-        ));
+        .success()
+        .stdout("@0ns temp=1.0\n");
 
     wavepeek_cmd()
         .args([
@@ -886,11 +882,7 @@ fn fsdb_value_rejects_non_bit_vector_signal() {
         .stderr(predicate::str::contains(
             "no dumped signal with basename 'tem'",
         ))
-        .stderr(
-            predicate::str::contains("Exact signal name matches:")
-                .or(predicate::str::contains("Similar signal names:"))
-                .not(),
-        );
+        .stderr(predicate::str::contains("Similar signal names:\n  temp"));
 }
 
 #[test]
@@ -1241,7 +1233,7 @@ fn fsdb_raw_event_property_matches_vcd_when_converter_preserves_events() {
 }
 
 #[test]
-fn fsdb_real_expressions_preserve_bit_output_rejection() {
+fn fsdb_real_samples_and_expressions_use_the_same_recording() {
     let fixtures = GeneratedChangePropertyFsdbFixtures::new();
     let fixture = path_str(&fixtures.real_output());
 
@@ -1264,12 +1256,8 @@ fn fsdb_real_expressions_preserve_bit_output_rejection() {
             "native",
         ])
         .assert()
-        .failure()
-        .code(1)
-        .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains(
-            "signal 'top.temp' has unsupported non-bit-vector encoding",
-        ));
+        .success()
+        .stdout("@5ns temp=1.5\n@10ns temp=2.5\n");
 
     let value = run_json_success(&[
         "property",
@@ -1343,21 +1331,20 @@ fn fsdb_native_ascii_string_supports_property_and_iff() {
             json!([{"time":"30ns","sample_time":"30ns","kind":"match"}])
         );
     }
-    wavepeek_cmd()
-        .args([
-            "value",
-            "--waves",
-            &fixture,
-            "--signals",
-            "values.text",
-            "--at",
-            "30ns",
-        ])
-        .assert()
-        .code(1)
-        .stderr(predicate::str::contains(
-            "unsupported non-bit-vector encoding",
-        ));
+    let value = run_json_success(&[
+        "value",
+        "--waves",
+        &fixture,
+        "--signals",
+        "values.text",
+        "--at",
+        "30ns",
+        "--json",
+    ]);
+    assert_eq!(
+        value["data"][0]["signals"],
+        json!([{"path":"values.text","value":"hello","value_kind":"string"}])
+    );
 }
 
 #[test]

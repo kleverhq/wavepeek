@@ -24,6 +24,8 @@ $var wire 1 ! clk $end
 $var wire 1 " bus [1] $end
 $var wire 1 # bus [0] $end
 $var wire 8 $ mem[0] [7:0] $end
+$var real 1 r temp $end
+$var string 1 s msg $end
 $upscope $end
 $enddefinitions $end
 #0
@@ -31,11 +33,15 @@ $enddefinitions $end
 0"
 0#
 b11110000 $
+r0.5 r
+sidle s
 #5
 1!
 0"
 1#
 b01010101 $
+r2.5 r
+sbusy s
 #10
 0!
 0"
@@ -212,6 +218,25 @@ def check(site: pathlib.Path, native_bin: pathlib.Path) -> None:
                 assert len(rows) == 3 and rows[0] == rows[2]
                 assert rows[1]["signals"][0]["path"] == "top.mem[0][7:4]"
                 assert rows[1]["signals"][0]["value"] == "4'h5"
+
+                subprocess.run(["vcd2fst", "local.vcd", "local.fst"], cwd=cwd, check=True)
+                for filename in ("local.vcd", "local.fst"):
+                    if filename == "local.fst":
+                        page.locator("#local-file").set_input_files(cwd / filename)
+                        page.locator("#source-status").filter(has_text="Ready").wait_for()
+                    for query, options, column, expected in (
+                        ("value", "--at 5ns --signals", "signals", ["2.5", "busy"]),
+                        ("change", "--on 'posedge clk' --sample-mode native --signals", "signals", ["2.5", "busy"]),
+                        ("extract generic", "--on 'posedge clk' --when 1 --payload", "payload", ["0.5", "idle"]),
+                    ):
+                        command = f"{query} --waves {filename} --scope top {options} temp,msg --json"
+                        actual = run_browser(page, command)
+                        assert actual == run_native(native_bin, cwd, command), command
+                        status, stdout, stderr = actual
+                        assert status == 0 and not stderr, (command, actual)
+                        samples = json.loads(stdout)["data"][0][column]
+                        assert [sample["value_kind"] for sample in samples] == ["real", "string"]
+                        assert [sample["value"] for sample in samples] == expected
 
             assert not [
                 url

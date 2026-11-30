@@ -118,7 +118,7 @@ fn fsdb_machine_failures_preserve_fatal_framing_and_exit_codes() {
         .unwrap();
     file.set_len((file.metadata().unwrap().len() / 3).max(1))
         .unwrap();
-    let (_real_directory, real) = convert("change_property_real_output.vcd");
+    let (_delayed_directory, delayed) = convert("value_delayed.vcd");
     for (path, args, code, exit) in [
         (&truncated, vec!["info"], "WPK-F0002", 2),
         (
@@ -128,8 +128,8 @@ fn fsdb_machine_failures_preserve_fatal_framing_and_exit_codes() {
             2,
         ),
         (
-            &real,
-            vec!["value", "--signals", "top.temp", "--at", "0ns"],
+            &delayed,
+            vec!["value", "--signals", "top.late", "--at", "0ns"],
             "WPK-F0004",
             1,
         ),

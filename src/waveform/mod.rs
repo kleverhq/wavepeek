@@ -23,11 +23,12 @@ use crate::error::WavepeekError;
 use crate::expr::SampledValue;
 
 #[cfg(test)]
-pub(crate) use types::{EXCLUDED_SCOPE_KIND_ALIASES, EXCLUDED_SIGNAL_KIND_ALIASES};
+pub(crate) use types::{EXCLUDED_SCOPE_KIND_ALIASES, EXCLUDED_SIGNAL_KIND_ALIASES, SampledSignal};
 
 pub(crate) use types::{
-    ExprResolvedSignal, ResolvedSignal, STABLE_SCOPE_KIND_ALIASES, STABLE_SIGNAL_KIND_ALIASES,
-    SampledSignal, SampledSignalState, ScopeEntry, SignalEntry, SignalListing, WaveformMetadata,
+    ExprResolvedSignal, RawSignal, RawValue, ResolvedSignal, STABLE_SCOPE_KIND_ALIASES,
+    STABLE_SIGNAL_KIND_ALIASES, SampledSignalState, ScopeEntry, SignalEntry, SignalListing,
+    WaveformMetadata,
 };
 
 pub struct Waveform<'report> {
@@ -46,6 +47,7 @@ impl std::fmt::Debug for Waveform<'_> {
 #[derive(Clone, Copy)]
 enum SignalLookupKind {
     Direct,
+    Raw,
     Expression,
 }
 
@@ -87,16 +89,12 @@ pub(crate) fn with_waveform_bytes<T>(
     result
 }
 
+#[cfg(test)]
 fn require_values(sampled: Vec<SampledSignalState>) -> Result<Vec<SampledSignal>, WavepeekError> {
     sampled
         .into_iter()
         .map(|entry| {
-            let bits = entry.bits.ok_or_else(|| {
-                WavepeekError::Signal(format!(
-                    "signal '{}' has no value at or before requested time",
-                    entry.path
-                ))
-            })?;
+            let bits = entry.bits.ok_or_else(|| missing_raw_value(&entry.path))?;
             Ok(SampledSignal {
                 path: entry.path,
                 width: entry.width,
@@ -104,6 +102,26 @@ fn require_values(sampled: Vec<SampledSignalState>) -> Result<Vec<SampledSignal>
             })
         })
         .collect()
+}
+
+pub(crate) fn missing_raw_value(path: &str) -> WavepeekError {
+    WavepeekError::Signal(format!(
+        "signal '{path}' has no value at or before requested time"
+    ))
+}
+
+pub(crate) fn normalize_raw_bits(text: String) -> String {
+    if text
+        .bytes()
+        .all(|byte| matches!(byte, b'0' | b'1' | b'x' | b'z'))
+    {
+        return text;
+    }
+    let mut bytes = text.into_bytes();
+    for byte in &mut bytes {
+        *byte = crate::logic::four_state(char::from(*byte)) as u8;
+    }
+    String::from_utf8(bytes).expect("four-state logic is ASCII")
 }
 
 fn invocation_waveform(path: &Path) -> Option<Arc<[u8]>> {
@@ -214,6 +232,7 @@ impl<'report> Waveform<'report> {
             .collect())
     }
 
+    #[cfg(test)]
     pub fn sample_resolved_at_time(
         &mut self,
         resolved: &[ResolvedSignal],
@@ -223,19 +242,12 @@ impl<'report> Waveform<'report> {
         require_values(sampled)
     }
 
-    pub fn sample_resolved_at_times(
+    pub(crate) fn raw_samples_at(
         &mut self,
-        resolved: &[ResolvedSignal],
+        resolved: &[RawSignal],
         query_times_raw: &[u64],
-    ) -> Result<Vec<Vec<SampledSignal>>, WavepeekError> {
-        if let [time] = query_times_raw {
-            return Ok(vec![self.sample_resolved_at_time(resolved, *time)?]);
-        }
-        self.backend
-            .sample_resolved_optional_at_times(resolved, query_times_raw)?
-            .into_iter()
-            .map(require_values)
-            .collect()
+    ) -> Result<Vec<Vec<RawValue>>, WavepeekError> {
+        self.backend.raw_samples_at(resolved, query_times_raw)
     }
 
     pub fn resolve_signals(
@@ -245,23 +257,20 @@ impl<'report> Waveform<'report> {
         self.backend.resolve_signals(canonical_paths)
     }
 
-    pub(crate) fn resolve_signal_with_diagnostic(
+    pub(crate) fn resolve_raw_signal_with_diagnostic(
         &self,
         selector: &str,
         scope: Option<&str>,
-        recursive: bool,
-    ) -> Result<ResolvedSignal, WavepeekError> {
+        integral_only: bool,
+    ) -> Result<RawSignal, WavepeekError> {
+        let kind = if integral_only {
+            SignalLookupKind::Direct
+        } else {
+            SignalLookupKind::Raw
+        };
         self.backend
-            .resolve_signal(selector, scope)
-            .map_err(|error| {
-                self.missing_signal_diagnostic(
-                    selector,
-                    scope,
-                    SignalLookupKind::Direct,
-                    recursive,
-                    error,
-                )
-            })
+            .resolve_raw_signal(selector, scope, integral_only)
+            .map_err(|error| self.missing_signal_diagnostic(selector, scope, kind, true, error))
     }
 
     pub(crate) fn resolve_expr_signal(
@@ -391,7 +400,7 @@ impl<'report> Waveform<'report> {
         };
         match kind {
             SignalLookupKind::Direct => self.resolve_signals(std::slice::from_ref(path)).is_ok(),
-            SignalLookupKind::Expression => true,
+            SignalLookupKind::Raw | SignalLookupKind::Expression => true,
         }
     }
 
@@ -423,6 +432,7 @@ impl<'report> Waveform<'report> {
         Ok(listing)
     }
 
+    #[cfg(test)]
     pub fn sample_resolved_optional(
         &mut self,
         resolved: &[ResolvedSignal],

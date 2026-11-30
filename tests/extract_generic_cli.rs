@@ -796,7 +796,7 @@ fn extract_generic_rejects_bad_sources_and_paths_outside_scope() {
 }
 
 #[test]
-fn extract_generic_does_not_suggest_unusable_payload_signals() {
+fn extract_generic_suggests_real_payload_signals() {
     let fixture = fixture_path("change_property_real_output.vcd");
     let fixture = fixture.to_string_lossy().into_owned();
 
@@ -819,14 +819,7 @@ fn extract_generic_does_not_suggest_unusable_payload_signals() {
         .failure()
         .code(1)
         .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains(
-            "no dumped signal with basename 'tem'",
-        ))
-        .stderr(
-            predicate::str::contains("Exact signal name matches:")
-                .or(predicate::str::contains("Similar signal names:"))
-                .not(),
-        );
+        .stderr(predicate::str::contains("Similar signal names:\n  temp"));
 }
 
 #[test]
@@ -1338,12 +1331,12 @@ fn extract_query_reads_before_the_window_and_before_the_first_raw_event() {
 }
 
 #[test]
-fn extract_query_keeps_real_and_string_payloads_unsupported() {
+fn extract_rejects_nonintegral_slices_before_running_the_query() {
     let fixture = write_fixture(
         "$timescale 1ns $end\n$scope module top $end\n$var wire 1 c clk $end\n$var real 1 r temp $end\n$var string 1 s msg $end\n$upscope $end\n$enddefinitions $end\n#0\n0c\nr0.5 r\nsok s\n#5\n1c\n",
         ".extract-query-non-bits.vcd",
     );
-    for payload in ["temp", "msg"] {
+    for payload in ["temp[0:0]", "msg[0:0]"] {
         for mode in ["--json", "--jsonl"] {
             let output = wavepeek_cmd()
                 .args([
@@ -1356,7 +1349,7 @@ fn extract_query_keeps_real_and_string_payloads_unsupported() {
                     "--on",
                     "posedge clk",
                     "--when",
-                    "1",
+                    "0",
                     "--payload",
                     payload,
                     mode,
@@ -1372,7 +1365,7 @@ fn extract_query_keeps_real_and_string_payloads_unsupported() {
                 fatal["message"]
                     .as_str()
                     .unwrap()
-                    .contains("unsupported non-bit-vector encoding")
+                    .contains("only bit-vector signals can be sliced")
             );
         }
     }

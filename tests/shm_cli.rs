@@ -233,12 +233,9 @@ fn native_string_real_and_event_values_are_available() {
             "top.message,top.temperature",
         ],
     );
-    for (row, (text, real)) in samples["data"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip([("go", "0.5"), ("stop", "2.5")])
-    {
+    let rows = samples["data"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for (row, (text, real)) in rows.iter().zip([("go", "0.5"), ("stop", "2.5")]) {
         assert_eq!(row["signals"][0]["value_kind"], "string");
         assert_eq!(row["signals"][0]["value"], text);
         assert_eq!(row["signals"][1]["value_kind"], "real");

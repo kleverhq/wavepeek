@@ -1,3 +1,70 @@
+use std::fmt;
+
+use serde::Serialize;
+
+use crate::waveform::RawValue;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum ValueKind {
+    Real,
+    String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct FormattedValue {
+    #[serde(rename = "value")]
+    pub(crate) text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value_kind: Option<ValueKind>,
+}
+
+impl FormattedValue {
+    pub(crate) fn bits(width: u32, bits: &str) -> Self {
+        Self {
+            text: format_verilog_literal(width, bits),
+            value_kind: None,
+        }
+    }
+}
+
+impl From<&RawValue> for FormattedValue {
+    fn from(value: &RawValue) -> Self {
+        let (text, value_kind) = match value {
+            RawValue::Bits { width, bits } => return Self::bits(*width, bits),
+            RawValue::Real(bits) => (format_real(f64::from_bits(*bits)), Some(ValueKind::Real)),
+            RawValue::String(text) => (text.clone(), Some(ValueKind::String)),
+        };
+        Self { text, value_kind }
+    }
+}
+
+impl fmt::Display for FormattedValue {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.value_kind == Some(ValueKind::String) {
+            let quoted = serde_json::to_string(self.text.as_str()).map_err(|_| fmt::Error)?;
+            output.write_str(&quoted)
+        } else {
+            output.write_str(&self.text)
+        }
+    }
+}
+
+fn format_real(value: f64) -> String {
+    if value.is_nan() {
+        return "NaN".to_owned();
+    }
+    if value.is_infinite() {
+        return if value.is_sign_negative() {
+            "-Infinity"
+        } else {
+            "Infinity"
+        }
+        .to_owned();
+    }
+    format!("{value:?}")
+}
+
 /// Formats the waveform facade's normalized four-state bits.
 pub(crate) fn format_verilog_literal(width: u32, bits: &str) -> String {
     debug_assert!(
@@ -47,7 +114,18 @@ fn bits_chunk_to_hex_digit(chunk: &str) -> char {
 
 #[cfg(test)]
 mod tests {
-    use super::{bits_chunk_to_hex_digit, format_verilog_literal};
+    use super::{bits_chunk_to_hex_digit, format_real, format_verilog_literal};
+
+    #[test]
+    fn finite_real_formatter_uses_short_round_trip_decimals() {
+        assert_eq!(format_real(0.1), "0.1");
+        for original in [f64::from_bits(1), f64::MAX, 1.2345678901234567] {
+            assert_eq!(
+                format_real(original).parse::<f64>().unwrap().to_bits(),
+                original.to_bits()
+            );
+        }
+    }
 
     #[test]
     fn verilog_literal_formatter_emits_lowercase_hex_and_unknowns() {

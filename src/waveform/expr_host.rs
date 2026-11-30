@@ -8,7 +8,7 @@ use crate::error::WavepeekError;
 use crate::expr::{
     DiagnosticLayer, ExprDiagnostic, ExprType, ExpressionHost, SampledValue, SignalHandle, Span,
 };
-use crate::waveform::{ExprResolvedSignal, Waveform};
+use crate::waveform::{ExprResolvedSignal, RawSignal, Waveform};
 
 pub(crate) trait RuntimeExpressionHost: ExpressionHost {
     fn take_waveform_error(&self) -> Option<WavepeekError> {
@@ -21,6 +21,7 @@ pub(crate) struct WaveformExprHost<'report> {
     waveform: Rc<RefCell<Waveform<'report>>>,
     scope: Option<String>,
     handles_by_name: RefCell<HashMap<String, SignalHandle>>,
+    raw_handles: RefCell<HashMap<ondas::SignalSelector, SignalHandle>>,
     signals_by_handle: RefCell<HashMap<SignalHandle, Rc<ExprResolvedSignal>>>,
     next_handle: Cell<u32>,
     read_error: RefCell<Option<WavepeekError>>,
@@ -51,6 +52,7 @@ impl<'report> WaveformExprHost<'report> {
             waveform,
             scope: scope.map(str::to_string),
             handles_by_name: RefCell::new(HashMap::new()),
+            raw_handles: RefCell::new(HashMap::new()),
             signals_by_handle: RefCell::new(HashMap::new()),
             next_handle: Cell::new(1),
             read_error: RefCell::new(None),
@@ -95,6 +97,23 @@ impl<'report> WaveformExprHost<'report> {
             .map_err(|diagnostic| WavepeekError::Internal(diagnostic.message))?)
         .clone())
     }
+
+    pub(crate) fn bind_raw_signal(&self, selected: &RawSignal) -> SignalHandle {
+        *self
+            .raw_handles
+            .borrow_mut()
+            .entry(selected.selector.clone())
+            .or_insert_with(|| self.register_signal(selected.expression.clone()))
+    }
+
+    fn register_signal(&self, resolved: ExprResolvedSignal) -> SignalHandle {
+        let handle = SignalHandle(self.next_handle.get());
+        self.next_handle.set(handle.0 + 1);
+        self.signals_by_handle
+            .borrow_mut()
+            .insert(handle, Rc::new(resolved));
+        handle
+    }
 }
 
 impl RuntimeExpressionHost for WaveformExprHost<'_> {
@@ -125,14 +144,10 @@ impl ExpressionHost for WaveformExprHost<'_> {
                 notes: vec![],
             })?;
 
-        let handle = SignalHandle(self.next_handle.get());
-        self.next_handle.set(handle.0 + 1);
+        let handle = self.register_signal(resolved);
         self.handles_by_name
             .borrow_mut()
             .insert(name.to_string(), handle);
-        self.signals_by_handle
-            .borrow_mut()
-            .insert(handle, Rc::new(resolved));
         Ok(handle)
     }
 

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::diagnostic::Diagnostic;
+use crate::engine::value_format::FormattedValue;
 use crate::engine::{CommandData, CommandName, CommandResult, ResultSummary};
 use crate::error::WavepeekError;
 
@@ -258,7 +259,8 @@ pub struct SampledSignalValue<'a> {
     path: CanonicalPath<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
     relative_path: Option<&'a str>,
-    value: SampledValue<'a>,
+    #[serde(flatten)]
+    value: &'a FormattedValue,
 }
 
 impl<'a> From<&'a crate::engine::value::ValueSignalValue> for SampledSignalValue<'a> {
@@ -266,7 +268,7 @@ impl<'a> From<&'a crate::engine::value::ValueSignalValue> for SampledSignalValue
         Self {
             path: CanonicalPath::new(signal.path.as_str()),
             relative_path: signal.relative_path.as_deref(),
-            value: SampledValue::new(signal.value.as_str()),
+            value: &signal.value,
         }
     }
 }
@@ -276,7 +278,8 @@ pub struct ChangeSignalValue<'a> {
     path: CanonicalPath<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
     relative_path: Option<&'a str>,
-    value: SampledValue<'a>,
+    #[serde(flatten)]
+    value: &'a FormattedValue,
 }
 
 impl<'a> From<&'a crate::engine::change::ChangeSignalValue> for ChangeSignalValue<'a> {
@@ -284,7 +287,7 @@ impl<'a> From<&'a crate::engine::change::ChangeSignalValue> for ChangeSignalValu
         Self {
             path: CanonicalPath::new(signal.path.as_str()),
             relative_path: signal.relative_path.as_deref(),
-            value: SampledValue::new(signal.value.as_str()),
+            value: &signal.value,
         }
     }
 }
@@ -369,7 +372,8 @@ pub struct ExtractPayloadValue<'a> {
     path: CanonicalPath<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
     relative_path: Option<&'a str>,
-    value: SampledValue<'a>,
+    #[serde(flatten)]
+    value: &'a FormattedValue,
 }
 
 impl<'a> From<&'a crate::engine::extract::ExtractPayloadValue> for ExtractPayloadValue<'a> {
@@ -377,7 +381,7 @@ impl<'a> From<&'a crate::engine::extract::ExtractPayloadValue> for ExtractPayloa
         Self {
             path: CanonicalPath::new(value.path.as_str()),
             relative_path: value.relative_path.as_deref(),
-            value: SampledValue::new(value.value.as_str()),
+            value: &value.value,
         }
     }
 }
@@ -888,7 +892,7 @@ mod tests {
                     display: "sig".to_string(),
                     path: "top.sig".to_string(),
                     relative_path: Some("sig".to_string()),
-                    value: "1'h1".to_string(),
+                    value: super::FormattedValue::bits(1, "1"),
                 }],
             }]),
             summary: None,

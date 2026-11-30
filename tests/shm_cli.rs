@@ -223,6 +223,27 @@ fn escaped_names_and_array_declarations_preserve_source_paths_and_values() {
 #[test]
 fn native_string_real_and_event_values_are_available() {
     let path = shm_path("shm_rich");
+    let samples = run_json(
+        &path,
+        &[
+            "value",
+            "--at",
+            "0ns,5ns",
+            "--signals",
+            "top.message,top.temperature",
+        ],
+    );
+    for (row, (text, real)) in samples["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip([("go", "0.5"), ("stop", "2.5")])
+    {
+        assert_eq!(row["signals"][0]["value_kind"], "string");
+        assert_eq!(row["signals"][0]["value"], text);
+        assert_eq!(row["signals"][1]["value_kind"], "real");
+        assert_eq!(row["signals"][1]["value"], real);
+    }
     let listing = run_json(&path, &["signal", "--scope", "top", "--recursive"]);
     let event = listing["data"]
         .as_array()

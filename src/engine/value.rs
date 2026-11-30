@@ -7,10 +7,10 @@ use crate::engine::time::{
     DumpTimeContext, TimeValidationError, format_raw_timestamp, parse_dump_time_context,
     validate_time_token_to_raw,
 };
-use crate::engine::value_format::format_verilog_literal;
+use crate::engine::value_format::FormattedValue;
 use crate::engine::{CommandData, CommandName, CommandResult, OPENING_WAVEFORM, ReportProgress};
 use crate::error::WavepeekError;
-use crate::waveform::{ResolvedSignal, Waveform, WaveformMetadata};
+use crate::waveform::{RawSignal, Waveform, WaveformMetadata};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ValueSignalValue {
@@ -19,7 +19,8 @@ pub struct ValueSignalValue {
     pub path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub relative_path: Option<String>,
-    pub value: String,
+    #[serde(flatten)]
+    pub(crate) value: FormattedValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -53,7 +54,7 @@ pub fn run(args: ValueArgs, report: ReportProgress<'_>) -> Result<CommandResult,
     )?;
     let output_paths = requested_signals
         .iter()
-        .map(|signal| paths.signal(signal))
+        .map(|signal| paths.selector(&signal.selector))
         .collect::<Result<Vec<_>, _>>()?;
     debug.event(
         "signal.select.done",
@@ -70,7 +71,7 @@ pub fn run(args: ValueArgs, report: ReportProgress<'_>) -> Result<CommandResult,
     let mut snapshots = Vec::with_capacity(query_times_raw.len());
 
     report("sampling values");
-    let sampled_rows = waveform.sample_resolved_at_times(&requested_signals, &query_times_raw)?;
+    let sampled_rows = waveform.raw_samples_at(&requested_signals, &query_times_raw)?;
     for (query_time_raw, sampled) in query_times_raw.into_iter().zip(sampled_rows) {
         let signals = sampled
             .into_iter()
@@ -85,7 +86,7 @@ pub fn run(args: ValueArgs, report: ReportProgress<'_>) -> Result<CommandResult,
                     display: display.clone(),
                     path: path.clone(),
                     relative_path,
-                    value: format_verilog_literal(sampled.width, &sampled.bits),
+                    value: FormattedValue::from(&sampled),
                 }
             })
             .collect();
@@ -149,7 +150,7 @@ fn resolve_requested_signals(
     waveform: &Waveform<'_>,
     scope: Option<&str>,
     args: &ValueArgs,
-) -> Result<Vec<ResolvedSignal>, WavepeekError> {
+) -> Result<Vec<RawSignal>, WavepeekError> {
     if let Some(scope) = scope {
         waveform.validate_scope(scope)?;
     }
@@ -164,7 +165,7 @@ fn resolve_requested_signals(
             ));
         }
 
-        resolved.push(waveform.resolve_signal_with_diagnostic(display, scope, true)?);
+        resolved.push(waveform.resolve_raw_signal_with_diagnostic(display, scope, false)?);
     }
 
     Ok(resolved)
@@ -250,7 +251,7 @@ mod tests {
             },
         )
         .expect("scoped signals should resolve");
-        assert_eq!(resolved[0].path, "top.sig");
+        assert_eq!(resolved[0].expression.path, "top.sig");
         assert!(
             resolve_requested_signals(
                 &waveform,
@@ -355,7 +356,7 @@ mod tests {
         assert_eq!(payload.len(), 1);
         assert_eq!(payload[0].time, "5ns");
         assert_eq!(payload[0].signals[0].path, "top.sig");
-        assert_eq!(payload[0].signals[0].value, "1'h1");
+        assert_eq!(payload[0].signals[0].value.text, "1'h1");
     }
 
     fn write_fixture(contents: &str, suffix: &str) -> NamedTempFile {

@@ -27,7 +27,9 @@ Snapshots follow the requested time order, including repeated and unsorted times
 Each snapshot preserves signal order, repeated operands, and alias paths. A point
 uses the final recorded state at that tick, holding the last observation on quiet
 ticks. If a selected persistent signal has no observation at or before a requested
-time, the whole command fails; a recorded X remains a value.
+time, the whole command fails. A recorded X remains a value.
+
+The selected reader can also supply real and ASCII string samples. Human output uses decimal real values and quotes strings with JSON escapes, for example `@120ns temp=2.5 status="waiting\n"`. See [machine output](machine-output.md) for the corresponding JSON and JSONL fields.
 
 Use a static projection when only part of a flat vector matters:
 
@@ -67,6 +69,8 @@ wavepeek change --waves dump.fst \
 ```
 
 `--row-mode sparse` suppresses rows where none of the requested values changed between selected clock edges. Remove it when every selected cycle matters.
+
+Sparse rows and delta columns compare real samples with the sign of zero preserved. Repeated NaNs compare equal for these output options. String samples compare by text.
 
 ## What is the clock period?
 

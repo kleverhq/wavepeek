@@ -9,26 +9,24 @@ use crate::cli::sampling::SampleMode;
 use crate::debug_trace::DebugTrace;
 use crate::diagnostic::{Diagnostic, WarningDiagnosticCode};
 use crate::engine::expr_runtime::{
-    bind_waveform_event_expr, eval_with_waveform_errors, event_candidate_handles,
-    event_expr_contains_wildcard, event_expr_is_edge_only, event_expr_matches, event_iff_handles,
-    open_shared_waveform,
+    bind_waveform_event_expr, event_candidate_handles, event_expr_contains_wildcard,
+    event_expr_is_edge_only, event_expr_matches, event_iff_handles, open_shared_waveform,
+    sample_raw_value,
 };
 use crate::engine::output_paths::OutputPaths;
 use crate::engine::time::{
     DumpTimeContext, ParsedTime, TimeValidationError, format_raw_timestamp,
     parse_dump_time_context, validate_time_token_to_raw,
 };
-use crate::engine::value_format::format_verilog_literal;
+use crate::engine::value_format::FormattedValue;
 use crate::engine::{
     CommandData, CommandName, CommandResult, HumanRenderOptions, ReportProgress, ResultSummary,
 };
 use crate::error::WavepeekError;
-use crate::expr::{
-    BoundEventExpr, EventEvalFrame, ExprTypeKind, ExpressionHost, SampledValue, SignalHandle,
-};
+use crate::expr::{BoundEventExpr, EventEvalFrame, SignalHandle};
 use crate::waveform::expr_host::RuntimeExpressionHost;
 use crate::waveform::expr_query::{ExpressionQuery, ExpressionQueryTick};
-use crate::waveform::{ResolvedSignal, SampledSignalState, Waveform};
+use crate::waveform::{RawSignal, RawValue, Waveform, missing_raw_value};
 
 const PRE_EDGE_REQUIRES_EDGE_ONLY_ON: &str = "--sample-mode pre-edge requires --on with only edge event terms (posedge, negedge, or edge); use --sample-mode native for wildcard or plain signal triggers";
 
@@ -39,7 +37,8 @@ pub struct ChangeSignalValue {
     pub path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub relative_path: Option<String>,
-    pub value: String,
+    #[serde(flatten)]
+    pub(crate) value: FormattedValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -54,7 +53,7 @@ struct RequestedSignal {
     display: String,
     path: String,
     relative_path: Option<String>,
-    selected: ResolvedSignal,
+    selected: RawSignal,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -216,11 +215,8 @@ fn run_with_sink<S: ChangeSnapshotSink + ?Sized>(
 
     let tracked_signal_handles = requested_signals
         .iter()
-        .map(|signal| {
-            host.resolve_signal(&signal.selected.path)
-                .map_err(|diagnostic| WavepeekError::Internal(diagnostic.message))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|signal| host.bind_raw_signal(&signal.selected))
+        .collect::<Vec<_>>();
     let machine = args.json || args.jsonl;
     let paths = OutputPaths::new(
         args.path_output.style(),
@@ -229,7 +225,7 @@ fn run_with_sink<S: ChangeSnapshotSink + ?Sized>(
     )?;
     if !args.summary {
         for requested in &mut requested_signals {
-            let (path, display) = paths.signal(&requested.selected)?;
+            let (path, display) = paths.selector(&requested.selected.selector)?;
             requested.path = path;
             requested.relative_path = if machine && args.scope.is_some() {
                 Some(display.clone())
@@ -276,13 +272,13 @@ fn run_with_sink<S: ChangeSnapshotSink + ?Sized>(
         |host, tick| {
             let timestamp = match tick {
                 ExpressionQueryTick::Initial(timestamp) => {
-                    previous_values = sample_values(&sample_requested(
+                    previous_values = sample_requested(
                         host,
                         &requested_signals,
                         &tracked_signal_handles,
                         timestamp,
                         event_expr_source,
-                    )?);
+                    )?;
                     return Ok(ControlFlow::Continue(()));
                 }
                 ExpressionQueryTick::Candidate(timestamp) => timestamp,
@@ -385,41 +381,18 @@ fn sample_requested(
     handles: &[SignalHandle],
     timestamp: u64,
     source: &str,
-) -> Result<Vec<SampledSignalState>, WavepeekError> {
+) -> Result<Vec<Option<RawValue>>, WavepeekError> {
     requested
         .iter()
         .zip(handles)
         .map(|(signal, &handle)| {
-            let ty = host
-                .signal_type(handle)
-                .map_err(|diagnostic| WavepeekError::Internal(diagnostic.message))?;
-            let bits = if ty.kind == ExprTypeKind::Event {
-                // Raw events have a zero-width payload, including between occurrences.
-                eval_with_waveform_errors(source, host, || host.event_occurred(handle, timestamp))?;
-                Some(String::new())
-            } else {
-                match eval_with_waveform_errors(source, host, || {
-                    host.sample_value(handle, timestamp)
-                })? {
-                    SampledValue::Integral { bits, .. } => {
-                        bits.map(|bits| bits.chars().map(crate::logic::four_state).collect())
-                    }
-                    SampledValue::Real { value: None } | SampledValue::String { value: None } => {
-                        None
-                    }
-                    _ => {
-                        return Err(WavepeekError::Signal(format!(
-                            "signal '{}' has unsupported non-bit-vector encoding",
-                            signal.selected.path,
-                        )));
-                    }
-                }
-            };
-            Ok(SampledSignalState {
-                path: signal.selected.path.clone(),
-                width: signal.selected.width,
-                bits,
-            })
+            sample_raw_value(
+                host,
+                handle,
+                &signal.selected.expression.expr_type,
+                timestamp,
+                source,
+            )
         })
         .collect()
 }
@@ -427,8 +400,8 @@ fn sample_requested(
 #[allow(clippy::too_many_arguments)]
 fn emit_row<S: ChangeSnapshotSink + ?Sized>(
     requested_signals: &[RequestedSignal],
-    current_samples: &[SampledSignalState],
-    previous_values: &mut [Option<String>],
+    current_samples: &[Option<RawValue>],
+    previous_values: &mut [Option<RawValue>],
     row_mode: RowMode,
     row_values: RowValues,
     max_entries: Option<usize>,
@@ -443,7 +416,7 @@ fn emit_row<S: ChangeSnapshotSink + ?Sized>(
         previous_values
             .iter()
             .zip(current_samples)
-            .map(|(previous, current)| *previous != current.bits)
+            .map(|(previous, current)| previous != current)
             .collect::<Vec<_>>()
     } else {
         Vec::new()
@@ -469,21 +442,15 @@ fn emit_row<S: ChangeSnapshotSink + ?Sized>(
     }
     sink.emit(snapshot)?;
     if track_changes {
-        for (previous, current) in previous_values.iter_mut().zip(current_samples) {
-            previous.clone_from(&current.bits);
-        }
+        previous_values.clone_from_slice(current_samples);
     }
     *emitted += 1;
     Ok(false)
 }
 
-fn sample_values(samples: &[SampledSignalState]) -> Vec<Option<String>> {
-    samples.iter().map(|sample| sample.bits.clone()).collect()
-}
-
 fn build_snapshot(
     requested_signals: &[RequestedSignal],
-    current_samples: &[SampledSignalState],
+    current_samples: &[Option<RawValue>],
     changed: Option<&[bool]>,
     timestamp: u64,
     sample_timestamp: u64,
@@ -495,17 +462,14 @@ fn build_snapshot(
         .enumerate()
         .filter(|(index, _)| changed.is_none_or(|changed| changed[*index]))
         .map(|(_, (requested, sampled))| {
-            let bits = sampled.bits.as_ref().ok_or_else(|| {
-                WavepeekError::Signal(format!(
-                    "signal '{}' has no value at or before requested time",
-                    requested.selected.path
-                ))
-            })?;
+            let value = sampled
+                .as_ref()
+                .ok_or_else(|| missing_raw_value(&requested.selected.expression.path))?;
             Ok(ChangeSignalValue {
                 display: requested.display.clone(),
                 path: requested.path.clone(),
                 relative_path: requested.relative_path.clone(),
-                value: format_verilog_literal(sampled.width, bits.as_str()),
+                value: FormattedValue::from(value),
             })
         })
         .collect::<Result<Vec<_>, WavepeekError>>()?;
@@ -536,10 +500,10 @@ fn resolve_requested_signals(
             ));
         }
 
-        let selected = waveform.resolve_signal_with_diagnostic(display, scope, true)?;
+        let selected = waveform.resolve_raw_signal_with_diagnostic(display, scope, false)?;
         resolved.push(RequestedSignal {
             display: display.to_string(),
-            path: selected.path.clone(),
+            path: selected.expression.path.clone(),
             relative_path: None,
             selected,
         });
@@ -626,7 +590,7 @@ mod tests {
         let resolved = resolve_requested_signals(&waveform, args.scope.as_deref(), &args)
             .expect("signals should resolve");
         assert_eq!(resolved[0].display, "sig");
-        assert_eq!(resolved[0].selected.path, "top.sig");
+        assert_eq!(resolved[0].selected.expression.path, "top.sig");
 
         let snapshot = build_snapshot(
             &[RequestedSignal {
@@ -635,11 +599,10 @@ mod tests {
                 relative_path: Some("sig".to_string()),
                 selected: resolved[0].selected.clone(),
             }],
-            &[SampledSignalState {
-                path: "top.sig".to_string(),
+            &[Some(RawValue::Bits {
                 width: 1,
-                bits: Some("1".to_string()),
-            }],
+                bits: "1".to_string(),
+            })],
             None,
             5,
             5,
@@ -651,7 +614,7 @@ mod tests {
         .expect("snapshot should build");
         assert_eq!(snapshot.time, "5ns");
         assert_eq!(snapshot.sample_time, "5ns");
-        assert_eq!(snapshot.signals[0].value, "1'h1");
+        assert_eq!(snapshot.signals[0].value.text, "1'h1");
 
         let error = build_snapshot(
             &[RequestedSignal {
@@ -660,11 +623,7 @@ mod tests {
                 relative_path: Some("sig".to_string()),
                 selected: resolved[0].selected.clone(),
             }],
-            &[SampledSignalState {
-                path: "top.sig".to_string(),
-                width: 1,
-                bits: None,
-            }],
+            &[None],
             None,
             5,
             5,
@@ -710,7 +669,7 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].time, "5ns");
         assert_eq!(rows[0].signals[0].path, "top.sig");
-        assert_eq!(rows[0].signals[0].value, "1'h1");
+        assert_eq!(rows[0].signals[0].value.text, "1'h1");
 
         let zero_max = run(ChangeArgs {
             path_output: Default::default(),

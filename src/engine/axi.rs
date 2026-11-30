@@ -158,7 +158,7 @@ impl<S: AxiTransferSink + ?Sized> ExtractRowSink for GenericToAxiSink<'_, S> {
                 standard: standard.clone(),
                 display: payload.display,
                 path: payload.path,
-                value: payload.value,
+                value: payload.value.text,
             })
             .collect();
         self.sink.emit(AxiTransfer {

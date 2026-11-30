@@ -42,7 +42,7 @@ Scoped `signal`, `value`, `change`, and `extract generic` results include `conte
 
 ### Command data contracts
 
-In the compact record notation below, `?` marks a field that is omitted when it does not apply. `Time` is a normalized integer time token, `Path` is a waveform path in the selected style, and `Value` is a normalized Verilog-style sampled value such as `8'h0f`.
+In the compact record notation below, `?` marks a field that is omitted when it does not apply. `Time` is a normalized integer time token, `Path` is a waveform path in the selected style, and `Value` is a string.
 
 The non-protocol commands use these contexts and rows:
 
@@ -63,12 +63,14 @@ signal
 value
   context?: { scope: Path }
   row: { time: Time,
-         signals: [{ path: Path, relative_path?: string, value: Value }] }
+         signals: [{ path: Path, relative_path?: string, value: Value,
+                     value_kind?: "real" | "string" }] }
 
 change
   context?: { scope: Path }
   row: { time: Time, sample_time: Time,
-         signals: [{ path: Path, relative_path?: string, value: Value }] }
+         signals: [{ path: Path, relative_path?: string, value: Value,
+                     value_kind?: "real" | "string" }] }
 
 property
   context: none
@@ -78,10 +80,15 @@ property
 extract generic
   context?: { scope: Path }
   row: { time: Time, sample_time: Time, source: string,
-         payload: [{ path: Path, relative_path?: string, value: Value }] }
+         payload: [{ path: Path, relative_path?: string, value: Value,
+                     value_kind?: "real" | "string" }] }
 ```
 
 `change.signals` follows `--row-values`: full rows contain every requested signal, while delta rows may contain a subset or be empty. The first emitted delta row is full. `extract generic.payload` preserves the declared order and duplicates.
+
+For `value`, `change`, and `extract generic`, a real sample has `"value_kind":"real"` and a string sample has `"value_kind":"string"`. An integral sample uses a Verilog literal such as `"8'h0f"`. A raw event uses `"0'h0"`. Both omit `value_kind`.
+
+A finite real uses a round-trip decimal string with the shortest significant digits, such as `"0.1"`. The two zeros use `"0.0"` and `"-0.0"`. The special values use `"NaN"`, `"Infinity"`, and `"-Infinity"`. All NaN samples use the same token. A string sample contains the decoded text, including an empty string when present. String support follows the selected reader.
 
 `ScopeKind` is `module`, `task`, `function`, `begin`, `fork`, `generate`, `struct`, `union`, `class`, `interface`, `package`, `program`, or `unknown`.
 

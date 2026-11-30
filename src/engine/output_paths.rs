@@ -1,7 +1,7 @@
 use ondas::{HierarchyPath, PathFormatError, PathStyle, SignalSelector};
 
 use crate::error::WavepeekError;
-use crate::waveform::{ResolvedSignal, Waveform};
+use crate::waveform::Waveform;
 
 #[derive(Debug, Clone)]
 pub(super) struct OutputPaths {
@@ -47,13 +47,6 @@ impl OutputPaths {
 
     pub(super) fn listed(&self, path: HierarchyPath) -> Result<(String, String), WavepeekError> {
         self.selector(&SignalSelector::new(path, None))
-    }
-
-    pub(super) fn signal(
-        &self,
-        selected: &ResolvedSignal,
-    ) -> Result<(String, String), WavepeekError> {
-        self.selector(&selected.selector)
     }
 
     pub(super) fn selector(

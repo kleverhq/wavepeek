@@ -566,3 +566,43 @@ fn extract_axistream_source_mode_rejects_wrong_contract_and_null_defaults() {
             .stderr(predicate::str::contains(expected));
     }
 }
+
+#[test]
+fn axistream_include_rejects_a_string_payload_before_querying() {
+    let fixture = NamedTempFile::with_suffix(".vcd").unwrap();
+    fs::write(
+        fixture.path(),
+        "\
+$timescale 1ns $end
+$scope module top $end
+$var wire 1 c clk $end
+$var wire 1 n rst_n $end
+$var wire 1 v s_axis_tvalid $end
+$var wire 1 r s_axis_tready $end
+$var string 1 s s_axis_tdata $end
+$upscope $end
+$enddefinitions $end
+#0
+0c
+1n
+0v
+1r
+sidle s
+#5
+1c
+#10
+0c
+",
+    )
+    .unwrap();
+    wavepeek_cmd()
+        .args(mapped_args(fixture.path().to_str().unwrap()))
+        .args(["--from", "6ns", "--to", "9ns", "--jsonl"])
+        .assert()
+        .code(1)
+        .stdout(
+            predicate::str::contains("unsupported non-bit-vector encoding")
+                .and(predicate::str::contains("\"seq\":0"))
+                .and(predicate::str::contains("\"type\":\"begin\"").not()),
+        );
+}

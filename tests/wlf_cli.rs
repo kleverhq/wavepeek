@@ -129,7 +129,7 @@ fn native_samples_preserve_aliases_deltas_and_expression_types() {
             "--at",
             "70ps,80ps",
             "--signals",
-            "top.bus,top.net_alias,top.logic_value",
+            "top.bus,top.net_alias,top.logic_value,top.real_value",
         ],
     );
     for row in samples["data"].as_array().unwrap() {
@@ -137,6 +137,9 @@ fn native_samples_preserve_aliases_deltas_and_expression_types() {
         assert_eq!(row["signals"][0]["value"], row["signals"][1]["value"]);
     }
     assert_eq!(samples["data"][0]["signals"][2]["value"], "1'h1");
+    let sample = &samples["data"][0]["signals"][3];
+    assert_eq!(sample["value_kind"], "real");
+    assert!(sample["value"].as_str().unwrap().parse::<f64>().unwrap() < -3.0);
     let real = json(
         &waveform,
         &[
@@ -175,6 +178,12 @@ fn native_samples_preserve_aliases_deltas_and_expression_types() {
     assert_eq!(event["data"][1]["time"], "5ns");
 
     let waveform = native("wlf0072-strings-and-names");
+    let sample = json(
+        &waveform,
+        &["value", "--at", "1ns", "--signals", "top.message"],
+    );
+    assert_eq!(sample["data"][0]["signals"][0]["value_kind"], "string");
+    assert_eq!(sample["data"][0]["signals"][0]["value"], "hello");
     let string = json(
         &waveform,
         &[

@@ -570,7 +570,7 @@ fn sample_signals_at_time_stays_non_bit_vector_for_rich_values() {
     let mut waveform = Waveform::open(fixture.path()).expect("fixture should open");
     let error = waveform
         .sample_signals_at_time(&["top.temp".to_string()], 0)
-        .expect_err("rich real sampling should stay on the legacy CLI rejection path");
+        .expect_err("typed signals should stay outside the bit-only sampling API");
 
     assert_eq!(
         error.to_string(),

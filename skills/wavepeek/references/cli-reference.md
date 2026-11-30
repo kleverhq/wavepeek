@@ -268,7 +268,7 @@ Behavior:
 - Uses canonical signal paths by default. With `--scope`, names may be relative or canonical paths inside that scope, and both forms may be mixed.
 - A trailing `[msb:lsb]` selects bits from a flat integral signal. Use `[n:n]` for one bit; `[n]` remains part of an ordinary waveform path.
 - Quote or escape a literal name that ends in a range.
-- Text values use Verilog literals such as `8'h0f`, including `x` and `z` digits.
+- Integral values use Verilog literals such as `8'h0f`, including `x` and `z` digits. Real values use decimal notation. Text output quotes and escapes strings.
 - The command fails if a signal cannot be resolved or a requested time is finer than the dump resolution.
 - The whole command fails if a selected persistent signal has no observation at or before a requested time.
 

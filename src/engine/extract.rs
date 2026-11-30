@@ -12,28 +12,27 @@ use crate::cli::limits::LimitArg;
 use crate::debug_trace::DebugTrace;
 use crate::diagnostic::{Diagnostic, WarningDiagnosticCode};
 use crate::engine::expr_runtime::{
-    SharedWaveform, bind_waveform_logical_expr, eval_bound_logical_truth,
-    eval_with_waveform_errors, event_candidate_handles, event_expr_is_edge_only,
-    event_expr_matches, event_iff_handles, expr_diagnostic, open_shared_waveform,
-    referenced_signal_handles,
+    SharedWaveform, bind_waveform_logical_expr, eval_bound_logical_truth, event_candidate_handles,
+    event_expr_is_edge_only, event_expr_matches, event_iff_handles, expr_diagnostic,
+    open_shared_waveform, referenced_signal_handles, sample_raw_value,
 };
 use crate::engine::time::{
     DumpTimeContext, TimeValidationError, format_raw_timestamp, parse_dump_time_context,
     validate_time_token_to_raw,
 };
-use crate::engine::value_format::format_verilog_literal;
+use crate::engine::value_format::FormattedValue;
 use crate::engine::{
     CommandData, CommandName, CommandResult, DECODING_PROTOCOL_EVENTS, HumanRenderOptions,
     ReportProgress, ResultSummary,
 };
 use crate::error::WavepeekError;
 use crate::expr::{
-    BoundEventExpr, BoundLogicalExpr, EventEvalFrame, ExpressionHost, SampledValue, SignalHandle,
-    bind_event_expr_ast, parse_event_expr_ast,
+    BoundEventExpr, BoundLogicalExpr, EventEvalFrame, SignalHandle, bind_event_expr_ast,
+    parse_event_expr_ast,
 };
-use crate::waveform::ResolvedSignal;
 use crate::waveform::expr_host::{RuntimeExpressionHost, WaveformExprHost};
 use crate::waveform::expr_query::{ExpressionQuery, ExpressionQueryTick};
+use crate::waveform::{RawSignal, missing_raw_value};
 
 const DEFAULT_SOURCE_NAME: &str = "transfer";
 const SOURCE_KIND: &str = "extract.generic.sources";
@@ -46,7 +45,8 @@ pub struct ExtractPayloadValue {
     pub path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub relative_path: Option<String>,
-    pub value: String,
+    #[serde(flatten)]
+    pub(crate) value: FormattedValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -111,7 +111,7 @@ struct PayloadSignal {
     display: String,
     path: String,
     relative_path: Option<String>,
-    selected: ResolvedSignal,
+    selected: RawSignal,
     handle: SignalHandle,
 }
 
@@ -384,15 +384,7 @@ fn run_open_plan_with_sink<S: ExtractRowSink + ?Sized>(
 
     let host = WaveformExprHost::from_shared_scoped(waveform.clone(), args.scope.as_deref());
     let paths = OutputPaths::new(args.path_style, args.scope.as_deref(), args.absolute_paths)?;
-    let bound_sources = bind_extract_sources(
-        &waveform,
-        &host,
-        args.scope.as_deref(),
-        &paths,
-        args.summary_only,
-        args.include_relative_paths,
-        plan.sources,
-    )?;
+    let bound_sources = bind_extract_sources(&waveform, &host, &args, &paths, plan.sources)?;
     let event_groups = build_event_groups(&bound_sources);
     let mut drivers = Vec::new();
     let mut operands = Vec::new();
@@ -604,13 +596,11 @@ fn normalize_payload(payload: Vec<String>) -> Result<Vec<String>, WavepeekError>
 fn bind_extract_sources(
     waveform: &SharedWaveform<'_>,
     host: &WaveformExprHost<'_>,
-    scope: Option<&str>,
+    args: &ExtractRunArgs,
     paths: &OutputPaths,
-    summary_only: bool,
-    include_relative_paths: bool,
     sources: Vec<ExtractSource>,
 ) -> Result<Vec<BoundExtractSource>, WavepeekError> {
-    if let Some(scope) = scope {
+    if let Some(scope) = args.scope.as_deref() {
         waveform.borrow().validate_scope(scope)?;
     }
 
@@ -624,15 +614,8 @@ fn bind_extract_sources(
             return Err(WavepeekError::Args(EDGE_ONLY_ON_MESSAGE.to_string()));
         }
         let bound_when = bind_waveform_logical_expr(host, source.when.as_str())?;
-        let payload = resolve_payload_signals(
-            waveform,
-            host,
-            scope,
-            paths,
-            summary_only,
-            include_relative_paths,
-            source.payload.as_slice(),
-        )?;
+        let payload =
+            resolve_payload_signals(waveform, host, args, paths, source.payload.as_slice())?;
         bound_sources.push(BoundExtractSource {
             declaration_index: source.declaration_index,
             name: source.name,
@@ -650,35 +633,33 @@ fn bind_extract_sources(
 fn resolve_payload_signals(
     waveform: &SharedWaveform<'_>,
     host: &WaveformExprHost<'_>,
-    scope: Option<&str>,
+    args: &ExtractRunArgs,
     paths: &OutputPaths,
-    summary_only: bool,
-    include_relative_paths: bool,
     payload: &[String],
 ) -> Result<Vec<PayloadSignal>, WavepeekError> {
+    let scope = args.scope.as_deref();
+    let integral_only = args.command != CommandName::ExtractGeneric;
     let selected = {
         let waveform = waveform.borrow();
         payload
             .iter()
-            .map(|token| waveform.resolve_signal_with_diagnostic(token, scope, true))
+            .map(|token| waveform.resolve_raw_signal_with_diagnostic(token, scope, integral_only))
             .collect::<Result<Vec<_>, _>>()?
     };
     selected
         .into_iter()
         .map(|selected| {
-            let (path, display) = if summary_only {
-                (selected.path.clone(), String::new())
+            let (path, display) = if args.summary_only {
+                (selected.expression.path.clone(), String::new())
             } else {
-                paths.signal(&selected)?
+                paths.selector(&selected.selector)?
             };
-            let relative_path = if include_relative_paths && scope.is_some() {
+            let relative_path = if args.include_relative_paths && scope.is_some() {
                 Some(display.clone())
             } else {
                 None
             };
-            let handle = host
-                .resolve_signal(&selected.path)
-                .map_err(|diagnostic| expr_diagnostic(&selected.path, diagnostic))?;
+            let handle = host.bind_raw_signal(&selected);
             Ok(PayloadSignal {
                 display,
                 path,
@@ -860,40 +841,20 @@ fn build_payload_value(
     host: &dyn RuntimeExpressionHost,
     timestamp: u64,
 ) -> Result<ExtractPayloadValue, WavepeekError> {
-    let bits = if requested.selected.width == 0 {
-        // Raw-event payloads retain the existing zero-width representation.
-        eval_with_waveform_errors(&requested.selected.path, host, || {
-            host.event_occurred(requested.handle, timestamp)
-        })?;
-        Some(String::new())
-    } else {
-        match eval_with_waveform_errors(&requested.selected.path, host, || {
-            host.sample_value(requested.handle, timestamp)
-        })? {
-            SampledValue::Integral { bits, .. } => bits,
-            _ => {
-                return Err(WavepeekError::Signal(format!(
-                    "signal '{}' has unsupported non-bit-vector encoding",
-                    requested.selected.path
-                )));
-            }
-        }
-    };
-    let bits = bits.ok_or_else(|| {
-        WavepeekError::Signal(format!(
-            "signal '{}' has no value at or before requested time",
-            requested.selected.path
-        ))
-    })?;
-    let bits = bits
-        .chars()
-        .map(crate::logic::four_state)
-        .collect::<String>();
+    let selected = &requested.selected.expression;
+    let value = sample_raw_value(
+        host,
+        requested.handle,
+        &selected.expr_type,
+        timestamp,
+        &selected.path,
+    )?
+    .ok_or_else(|| missing_raw_value(&selected.path))?;
     Ok(ExtractPayloadValue {
         display: requested.display.clone(),
         path: requested.path.clone(),
         relative_path: requested.relative_path.clone(),
-        value: format_verilog_literal(requested.selected.width, &bits),
+        value: FormattedValue::from(&value),
     })
 }
 

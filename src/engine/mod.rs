@@ -15,7 +15,7 @@ mod signal_mapping;
 pub mod skill;
 pub mod time;
 pub mod value;
-mod value_format;
+pub(crate) mod value_format;
 
 use serde::Serialize;
 

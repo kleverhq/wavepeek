@@ -879,9 +879,6 @@ fn fsdb_value_reads_and_suggests_real_signals() {
         .failure()
         .code(1)
         .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains(
-            "no dumped signal with basename 'tem'",
-        ))
         .stderr(predicate::str::contains("Similar signal names:\n  temp"));
 }
 

@@ -493,9 +493,9 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "ondas"
-version = "3.0.2"
+version = "3.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95795dde8bfd65d2a2529eada8cd903cd795926570753ffb47ad79f8a0cb1291"
+checksum = "f733c9afa316e9fc5c51bf16ae0c67c2ff90687294f6784972d7692ba49c7ab3"
 dependencies = [
  "blake3",
  "cc",

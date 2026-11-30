@@ -1,46 +1,13 @@
 # Contributing
 
-Thanks for your interest in contributing.
+**Code is cheap. Show me the thought.**
 
-The most useful contribution to this project is high-quality human feedback: reproducible bug reports, clear feature requests, edge cases, and examples from real waveform inspection workflows.
+Thanks for helping improve wavepeek. Feedback from real waveform inspection work is the main way to contribute. Ideas, edge cases, and reproducible bug reports help us decide what to build or fix. A concrete example gives us context about what you tried, what you expected, and why it matters to your work.
 
-Implementation is usually not the main bottleneck. Deciding what should be built, fixed, or supported is. Maintainer review time is limited.
+## Feedback and bug reports
 
-Before proposing work, check [GitHub Issues](https://github.com/kleverhq/wavepeek/issues), [GitHub Discussions](https://github.com/kleverhq/wavepeek/discussions), and [GitHub Milestones](https://github.com/kleverhq/wavepeek/milestones).
+[GitHub Discussions](https://github.com/kleverhq/wavepeek/discussions) is the main place to share feedback, suggest changes, or ask questions. If you can reproduce a bug, the [bug report form](https://github.com/kleverhq/wavepeek/issues/new?template=bug.yml) helps you share the steps and the details we need to investigate.
 
-## Issues and discussions
+Maintainers handle all implementation and pull requests. When we agree on a change in Discussions and want to track it publicly, we open an issue and link back to the discussion.
 
-The issue tracker is the maintainer work queue.
-
-Use GitHub Issues only for reproducible bug reports and maintainer-created or maintainer-converted work items. Bug reports should use the bug report template and include current behavior, expected behavior, the shortest reproduction, impact, and environment.
-
-Use GitHub Discussions for feature requests, ideas, questions, contribution proposals, behavior changes, design discussion, CLI or output changes, format-support requests, and direction checks.
-
-Discussions are community input. Upvotes and comments help show demand, but they do not guarantee implementation, priority, maintainer attention, or PR approval. A maintainer may ignore a discussion, reject it, implement it directly, ask for more detail, or convert it into an accepted issue.
-
-Issues that do not use the bug report template or are not reproducible bugs may be closed.
-
-## Pull requests
-
-Do not open pull requests for non-trivial changes without maintainer approval in an issue or discussion.
-
-This applies especially to:
-
-- new features;
-- behavior changes;
-- CLI or machine-output contract changes;
-- broad documentation rewrites;
-- large refactors;
-- new dependencies.
-
-Small fixes tied to an accepted issue are the best PR candidates. Pull requests opened without prior discussion or issue may be closed without review or left unanswered.
-
-This is not hostility toward contributions. It avoids an asymmetry of effort: opening a PR, especially with an agent, can be cheap; reviewing, validating, integrating, and maintaining it is not.
-
-## Development workflow
-
-Development workflow, style, tests, automation, and release guidance live under `docs/`. Run gates through the development container; `./dev just check` is the normal local gate and `./dev just ci` is the test-inclusive gate.
-
-## AI-generated contributions
-
-Use tools if they help, but submit work you understand and can explain.
+The [development workflow](docs/development-workflow.md) describes how maintainers track and verify changes.

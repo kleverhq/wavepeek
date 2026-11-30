@@ -4,22 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Before you start:** Read [CONTRIBUTING.md](https://github.com/kleverhq/wavepeek/blob/main/CONTRIBUTING.md).
-
-        Issues are only for reproducible bugs and maintainer-created or maintainer-converted work items. Feature requests, ideas, questions, contribution proposals, and direction checks belong in [Discussions](https://github.com/kleverhq/wavepeek/discussions).
-
-        Do not open a PR unless a maintainer has approved the work.
-
-        Keep this short. If it does not fit on one screen, it is too long. Write in your own voice.
-
-  - type: checkboxes
-    id: bug-confirmation
-    attributes:
-      label: Is this a reproducible bug?
-      description: Feature requests, ideas, questions, contribution proposals, and direction checks belong in Discussions and may be closed automatically if opened as issues.
-      options:
-        - label: I confirm this is a reproducible bug, not a feature request, idea, question, contribution proposal, or direction check.
-          required: true
+        Use this form for a reproducible bug. For feedback, ideas, or questions, use [GitHub Discussions](https://github.com/kleverhq/wavepeek/discussions). See [CONTRIBUTING.md](https://github.com/kleverhq/wavepeek/blob/main/CONTRIBUTING.md).
 
   - type: textarea
     id: current-behavior
@@ -57,10 +42,11 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Describe your environment.
+      description: Include the waveform format and whether its optional reader is enabled, if applicable.
       value: |
         - wavepeek version:
         - Operating system:
-        - FSDB feature: enabled/disabled
+        - Waveform format:
+        - Optional reader (enabled, disabled, or not applicable):
     validations:
       required: true

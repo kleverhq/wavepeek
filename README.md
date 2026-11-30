@@ -1,10 +1,15 @@
 <p align="center">
-  <img src="docs/wavepeek.svg" alt="wavepeek" width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/wavepeek-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/wavepeek-light.png">
+    <img src="docs/wavepeek-light.png" alt="wavepeek" width="900">
+  </picture>
 </p>
 
 <p align="center">
   A CLI for querying RTL waveform dumps.<br>
-  Supports hierarchy browsing, signal inspection, Boolean condition checking, and event extraction.
+  Supports hierarchy browsing, signal inspection, Boolean condition checking, and event extraction.<br>
+  Reads VCD, FST, GHW, FSDB, SHM, WLF, VWDB, and WDB.
 </p>
 
 <p align="center">
@@ -21,7 +26,7 @@
 
 `wavepeek` is a stateless CLI that runs non-interactive queries over waveform files. Its main use cases are LLM-driven debugging and other automated workflows.
 
-Each invocation opens one VCD, FST, GHW, FSDB, WLF, or WDB file, or an SHM or VWDB database directory. It runs one query, writes text, JSON, or JSONL, and exits. The CLI starts on demand without a background service. This command returns the value of `top.data` at `10ns`.
+Each invocation opens a dump, runs one query, writes text, JSON, or JSONL, and exits. The CLI starts on demand without a background service. This command returns the value of `top.data` at `10ns`.
 
 ```text
 $ wavepeek value --waves dump.vcd --at 10ns --signals top.data

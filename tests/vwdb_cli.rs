@@ -174,3 +174,135 @@ fn native_enum_label_selects_the_recorded_value() {
         ])
     );
 }
+
+#[test]
+fn native_character_values_support_point_change_and_extract() {
+    let input = corpus("vwdb0090-late-character-values");
+    let point = run_json(
+        &input,
+        &[
+            "value",
+            "--path-style",
+            "logical",
+            "--scope",
+            r#""""#,
+            "--at",
+            "5ns,9ns",
+            "--signals",
+            "message,ready",
+        ],
+    );
+    assert_eq!(
+        point["data"],
+        json!([
+            {"time":"5000000fs","signals":[
+                {"path":r#""".message"#,"relative_path":"message","value":"","value_kind":"string"},
+                {"path":r#""".ready"#,"relative_path":"ready","value":"1'h0"}
+            ]},
+            {"time":"9000000fs","signals":[
+                {"path":r#""".message"#,"relative_path":"message","value":"A\"\\Z","value_kind":"string"},
+                {"path":r#""".ready"#,"relative_path":"ready","value":"1'h0"}
+            ]}
+        ])
+    );
+
+    let change = run_json(
+        &input,
+        &[
+            "change",
+            "--path-style",
+            "logical",
+            "--scope",
+            r#""""#,
+            "--on",
+            "message",
+            "--sample-mode",
+            "native",
+            "--to",
+            "14ns",
+            "--signals",
+            "message",
+        ],
+    );
+    let rows = change["data"].as_array().unwrap();
+    assert_eq!(rows.len(), 3);
+    for (row, (time, value)) in rows.iter().zip([
+        ("5000000fs", ""),
+        ("7000000fs", "A\"\\Z"),
+        ("11000000fs", "AZ!"),
+    ]) {
+        assert_eq!(row["time"], time);
+        assert_eq!(row["sample_time"], time);
+        assert_eq!(
+            row["signals"],
+            json!([{"path":r#""".message"#,"relative_path":"message","value":value,"value_kind":"string"}])
+        );
+    }
+
+    let extract = [
+        "extract",
+        "generic",
+        "--path-style",
+        "logical",
+        "--scope",
+        r#""""#,
+        "--on",
+        "posedge ready",
+        "--from",
+        "20ns",
+        "--when",
+        "1",
+        "--payload",
+        "scalar_char,ready",
+    ];
+    let result = run_json(&input, &extract);
+    assert_eq!(
+        result["data"],
+        json!([{"time":"24000000fs","sample_time":"23999999fs","source":"transfer","payload":[
+            {"path":r#""".scalar_char"#,"relative_path":"scalar_char","value":"\0","value_kind":"string"},
+            {"path":r#""".ready"#,"relative_path":"ready","value":"1'h0"}
+        ]}])
+    );
+    let stream = run(&input, &extract, "--jsonl");
+    let records: Vec<Value> = stream
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(records.len(), 3);
+    assert_eq!(records[0]["type"], "begin");
+    assert_eq!(records[1]["type"], "data");
+    assert_eq!(records[1]["data"], result["data"][0]);
+    assert_eq!(records[2]["type"], "end");
+}
+
+#[test]
+fn native_character_values_report_missing_and_non_ascii() {
+    let input = corpus("vwdb0090-late-character-values");
+    for (time, message) in [("4ns", "has no value"), ("15ns", "non-ASCII string")] {
+        let output = wavepeek_cmd()
+            .args([
+                "value",
+                "--path-style",
+                "logical",
+                "--scope",
+                r#""""#,
+                "--signals",
+                "message",
+                "--at",
+                time,
+                "--json",
+            ])
+            .arg("--waves")
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        let fatal: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(fatal["type"], "fatal");
+        assert_eq!(fatal["code"], "WPK-F0004");
+        assert!(
+            fatal["message"].as_str().unwrap().contains(message),
+            "{fatal}"
+        );
+    }
+}

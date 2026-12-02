@@ -221,7 +221,7 @@ fn native_character_values_support_point_change_and_extract() {
             "--to",
             "14ns",
             "--signals",
-            "message",
+            "message,chars",
         ],
     );
     let rows = change["data"].as_array().unwrap();
@@ -235,7 +235,10 @@ fn native_character_values_support_point_change_and_extract() {
         assert_eq!(row["sample_time"], time);
         assert_eq!(
             row["signals"],
-            json!([{"path":r#""".message"#,"relative_path":"message","value":value,"value_kind":"string"}])
+            json!([
+                {"path":r#""".message"#,"relative_path":"message","value":value,"value_kind":"string"},
+                {"path":r#""".chars"#,"relative_path":"chars","value":value,"value_kind":"string"}
+            ])
         );
     }
 
@@ -278,7 +281,11 @@ fn native_character_values_support_point_change_and_extract() {
 #[test]
 fn native_character_values_report_missing_and_non_ascii() {
     let input = corpus("vwdb0090-late-character-values");
-    for (time, message) in [("4ns", "has no value"), ("15ns", "non-ASCII string")] {
+    for (signal, time, message) in [
+        ("message", "4ns", "has no value"),
+        ("zero_length", "6ns", "has no value"),
+        ("message", "15ns", "non-ASCII string"),
+    ] {
         let output = wavepeek_cmd()
             .args([
                 "value",
@@ -287,7 +294,7 @@ fn native_character_values_report_missing_and_non_ascii() {
                 "--scope",
                 r#""""#,
                 "--signals",
-                "message",
+                signal,
                 "--at",
                 time,
                 "--json",

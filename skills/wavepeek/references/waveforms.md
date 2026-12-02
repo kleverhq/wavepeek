@@ -74,7 +74,7 @@ Pass the directory with `vwdb_info.json` and its design components. Earlier reco
 
 A combined recording can contain a separate SHM directory. Some SystemC recordings store their digital histories there. To query those histories, enable `shm` and pass that directory to `--waves`. It has its own time grid.
 
-WavePeek uses the recorded widths, values, and enum labels supplied by Ondas. The VWDB reader exposes recorded VHDL `character`, `string`, and supported character arrays as ASCII strings. For a dynamic SystemVerilog string recorded in a separate SHM directory, query that directory with the SHM reader. A recording gap makes persistent values unavailable until they are recorded again.
+WavePeek uses the recorded widths, values, and enum labels supplied by Ondas. The VWDB reader exposes recorded VHDL `character`, `string`, and supported character arrays as ASCII strings. The native formatter can omit NUL bytes in arrays. A dynamic SystemVerilog string can be absent from VWDB. If its history is in a separate SHM directory, query that directory with the SHM reader. A recording gap makes persistent values unavailable until they are recorded again.
 
 ## WDB
 

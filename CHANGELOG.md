@@ -14,13 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read Vivado WDB waveforms through Ondas with the optional `wdb` Cargo feature.
 - Add `$signal("path")` expression operands for explicit canonical signal names.
 - Add `--path-style logical|sv` for scope, signal, value, change, and extract output.
+- Output recorded real and ASCII string samples in `value`, `change`, and `extract generic`. JSON and JSONL keep string-valued `value` fields and identify these samples with `value_kind`.
 
 ### Changed
 - Match `signal --recursive --filter` against full logical paths. Use `(^|\.)clk$` to find ordinary `clk` names at any depth.
 - Use SystemVerilog path spelling by default in human, JSON, and JSONL output. Use `--path-style logical` for logical spelling or names that SV cannot represent.
 - Run `change`, `property`, and extraction through Ondas activity queries, preserving sampling, protocol state, row filtering, and result limits.
 - Read all requested `value` signals through one Ondas point query for a single time or one batch for multiple times, preserving order and duplicates.
-- Evaluate FSDB real and ASCII string values in existing expressions; bit-oriented outputs remain integral.
+- Evaluate FSDB real and ASCII string values in existing expressions.
+- Read VWDB character values and character arrays as ASCII strings with Ondas 3.1.0.
 - Use declaration metadata for expression types and preserve stored widths. Unknown signedness defaults to unsigned for ordinary vectors, and unknown logic domains use four-state evaluation.
 - Interpret weak logic states as L=0 and H=1 across expressions, edges and output; keep raw enum label matching. Raw events use kind `event` and width 0 across formats.
 - Resolve selectors and format paths through Ondas, retaining alias metadata and explicit projections. A trailing `[msb:lsb]` selects bits. Quote or escape a literal range suffix. Ondas normalizes confirmed VCD split vectors.
@@ -32,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remove internal candidate timelines, range-history caches, duplicate selector parsing, and the parallel hierarchy and numeric signal identity layers.
 
 ### Fixed
+- Decode scalar NUL in SHM strings with Ondas 3.1.0.
 - Print multidimensional array elements with bare indices and resolve them separately from names with literal brackets.
 - Preserve escaped SHM instance names so that literal brackets and array indices resolve independently (#147).
 - Keep ambiguous indexed declarations terminal during expression binding instead of selecting a bit of another signal.

@@ -7,41 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-04
+
 ### Added
-- Read uncompressed GHW dumps recorded at 1fs through Ondas in standard CLI builds.
-- Add optional native WLF file input through Ondas and a local Questa reader.
-- Add optional native VWDB directory input through Ondas and a compatible Xcelium reader.
-- Read Vivado WDB waveforms through Ondas with the optional `wdb` Cargo feature.
-- Add `$signal("path")` expression operands for explicit canonical signal names.
-- Add `--path-style logical|sv` for scope, signal, value, change, and extract output.
-- Output recorded real and ASCII string samples in `value`, `change`, and `extract generic`. JSON and JSONL keep string-valued `value` fields and identify these samples with `value_kind`.
+
+- All native CLI builds can open uncompressed GHDL Waveform (GHW) files recorded at 1 fs resolution. WavePeek treats each stored tick as one femtosecond.
+- Read Questa WLF files, Xcelium VWDB directories, and Vivado WDB files from Linux x86_64 GNU source builds with the corresponding `wlf`, `vwdb`, or `wdb` feature and a compatible reader. For VWDB, pass the directory that contains `vwdb_info.json`. Use the `shm` feature and pass the companion SHM directory separately to query histories stored there. See the [native reader setup](https://kleverhq.github.io/wavepeek/4.0.0/quickstart/).
+- Read recorded real and ASCII string samples in `value`, `change`, and `extract generic` when the reader supplies them. In JSON and JSONL, dispatch on the optional `value_kind` field (`real` or `string`) before parsing `value`, which is still a string. Integral samples retain their Verilog literal format and omit this field. Real and ASCII string samples also work as expression operands when the reader supplies them. VWDB exposes VHDL characters, strings, and supported character arrays as ASCII strings.
+- Use `$signal("path")` in expressions to identify a signal explicitly, including names with literal dots or brackets. Update exhaustive matches on `wavepeek::expr::TokenKind` to handle the new `PathIdentifier` variant.
 
 ### Changed
-- Match `signal --recursive --filter` against full logical paths. Use `(^|\.)clk$` to find ordinary `clk` names at any depth.
-- Use SystemVerilog path spelling by default in human, JSON, and JSONL output. Use `--path-style logical` for logical spelling or names that SV cannot represent.
-- Run `change`, `property`, and extraction through Ondas activity queries, preserving sampling, protocol state, row filtering, and result limits.
-- Read all requested `value` signals through one Ondas point query for a single time or one batch for multiple times, preserving order and duplicates.
-- Evaluate FSDB real and ASCII string values in existing expressions.
-- Read VWDB character values and character arrays as ASCII strings with Ondas 3.1.0.
-- Use declaration metadata for expression types and preserve stored widths. Unknown signedness defaults to unsigned for ordinary vectors, and unknown logic domains use four-state evaluation.
-- Interpret weak logic states as L=0 and H=1 across expressions, edges and output; keep raw enum label matching. Raw events use kind `event` and width 0 across formats.
-- Resolve selectors and format paths through Ondas, retaining alias metadata and explicit projections. A trailing `[msb:lsb]` selects bits. Quote or escape a literal range suffix. Ondas normalizes confirmed VCD split vectors.
-- Keep native FSDB diagnostics on stderr while stdout retains the command output contract.
-- Replace Git hooks with pull request CI and local native checks.
 
-### Removed
-- Remove hidden `change --tune-*` diagnostic controls.
-- Remove internal candidate timelines, range-history caches, duplicate selector parsing, and the parallel hierarchy and numeric signal identity layers.
+- **Output paths default to SystemVerilog.** This affects text, JSON, and JSONL from `scope`, `signal`, `value`, `change`, and `extract`. Use `--path-style logical` for scripts that expect logical spelling or recordings with names that SystemVerilog cannot represent. Check `path`, `relative_path`, leaf `name`, `context.scope`, and paths in protocol `context.mappings` in JSON and JSONL. Keep the terminating ASCII space when reusing an escaped SystemVerilog identifier. Array indices now appear without quotes and can resolve separately from literal brackets. Refresh selectors saved from 3.2.0 using `signal` output, even if you select logical spelling. A trailing `[msb:lsb]` selects bits. Quote or escape a name that contains a literal range suffix.
+- **Recursive signal filters match full logical paths.** Replace a leaf-only `^clk$` with `(^|\.)clk$` to find ordinary `clk` names at any depth. Without `--recursive`, filters still match leaf names. The output path style does not change filter syntax.
+- **Expression evaluation uses recorded widths and declaration types.** Ordinary vectors with unknown signedness are unsigned, and an unknown logic domain uses four-state evaluation. Use `signed'(value)` or `unsigned'(value)` to select the intended signedness explicitly. Weak logic `L` and `H` are treated as `0` and `1` in expressions, edges, change detection, and output. A transition from `H` to `1` does not count as a value change. Raw enum label matching keeps the recorded state. Named event declarations report `kind: "event"` and `width: 0` when supplied by the reader.
+- Human-mode progress and signal lookup suggestions go to stderr. Machine output omits progress messages. Reader diagnostics can still appear on stderr. Use the fatal `code` and exit status to handle failures in scripts.
+- `value` reads selected signals together for one or more requested times and preserves order and duplicates. `change`, `property`, and `extract` share an event query and keep their sampling rules and result limits.
 
 ### Fixed
-- Decode scalar NUL in SHM strings with Ondas 3.1.0.
-- Print multidimensional array elements with bare indices and resolve them separately from names with literal brackets.
-- Preserve escaped SHM instance names so that literal brackets and array indices resolve independently (#147).
-- Keep ambiguous indexed declarations terminal during expression binding instead of selecting a bit of another signal.
-- Reject string-valued `property --eval` and extraction `--when` predicates; string comparisons remain supported.
-- Preserve agreed enum labels when merging identical branches under an unknown condition.
-- Keep literal dots and brackets addressable across listing, selections, and expressions; report ambiguous source declarations independently of format.
-- Preserve typed waveform error causes regardless of file extension and classify unsupported values and invalid internal requests separately from file failures.
+
+- Resolve literal dots and brackets separately from hierarchy separators and array indices, including escaped SHM instance names ([#147](https://github.com/kleverhq/wavepeek/issues/147)). Report ambiguous declarations instead of sampling another signal.
+- Reassemble VCD split vectors when range metadata confirms the parts. If the VCD declares only indexed names with no separate ranges, such as `split[0]` and `split[1]`, select `top.split[0]` and `top.split[1]` instead of the former aggregate `top.split`.
+- Compare string operands explicitly in `property --eval` and `extract --when`, for example `top.state == "RUN"`. A bare string is rejected as a predicate.
+- Preserve matching enum labels when identical branches merge under an unknown condition.
+- Decode scalar NUL in SHM strings.
+- Preserve reader error causes regardless of file extension. Unsupported signal encodings and non-ASCII string samples report `WPK-F0004`. FSDB diagnostics stay on stderr.
+- Identify unsupported waveform content in the browser Playground even when the file extension suggests VCD or FST.
+
+### Removed
+
+- Remove the hidden `change --tune-*` options. Drop them from local scripts.
 
 ## [3.2.0] - 2026-10-17
 
@@ -275,7 +270,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial public release of `wavepeek` CLI.
 
-[Unreleased]: https://github.com/kleverhq/wavepeek/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/kleverhq/wavepeek/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/kleverhq/wavepeek/compare/v3.2.0...v4.0.0
 [3.2.0]: https://github.com/kleverhq/wavepeek/releases/tag/v3.2.0
 [3.1.0]: https://github.com/kleverhq/wavepeek/releases/tag/v3.1.0
 [3.0.1]: https://github.com/kleverhq/wavepeek/releases/tag/v3.0.1

@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/3.2.0/inspect-values/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/inspect-values/">
       
       
         <link rel="prev" href="../explore-dump/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1465,6 +1465,12 @@
   --at 100ns,110ns --at 120ns \
   --signals state --signals pc
 </code></pre>
+<p>Snapshots follow the requested time order, including repeated and unsorted times.
+Each snapshot preserves signal order, repeated operands, and alias paths. A point
+uses the final recorded state at that tick, holding the last observation on quiet
+ticks. If a selected persistent signal has no observation at or before a requested
+time, the whole command fails. A recorded X remains a value.</p>
+<p>The selected reader can also supply real and ASCII string samples. Human output uses decimal real values and quotes strings with JSON escapes, for example <code>@120ns temp=2.5 status="waiting\n"</code>. See <a href="../machine-output/">machine output</a> for the corresponding JSON and JSONL fields.</p>
 <p>Use a static projection when only part of a flat vector matters:</p>
 <pre><code class="language-text">wavepeek value --waves dump.fst --scope tb.dut.cpu \
   --at 120ns --signals 'status[7:4],status[0:0]'
@@ -1491,6 +1497,7 @@
   --row-mode sparse --max 20
 </code></pre>
 <p><code>--row-mode sparse</code> suppresses rows where none of the requested values changed between selected clock edges. Remove it when every selected cycle matters.</p>
+<p>Sparse rows and delta columns compare real samples with the sign of zero preserved. Repeated NaNs compare equal for these output options. String samples compare by text.</p>
 <h2 id="what-is-the-clock-period">What is the clock period?<a class="headerlink" href="#what-is-the-clock-period" title="Permanent link">&para;</a></h2>
 <p>Inspect a few native clock transitions:</p>
 <pre><code class="language-text">$ wavepeek change --waves dump.fst \
@@ -1552,10 +1559,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../install-strip.js"></script>
       

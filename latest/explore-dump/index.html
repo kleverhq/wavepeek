@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/3.2.0/explore-dump/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/explore-dump/">
       
       
         <link rel="prev" href="../predicates/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1479,16 +1479,21 @@ clk kind=wire width=1
 reset_n kind=wire width=1
 state kind=reg width=4
 </code></pre>
-<p>Add <code>--recursive</code> when the signal might be in a child scope. Keep the search shallow at first:</p>
+<p>For direct signals, <code>--filter</code> matches the signal name. With <code>--recursive</code>, it matches the full logical path from the dump root, even when the search starts in a nested scope. Use <code>--scope</code> and <code>--max-depth</code> to limit the search area. For example, search from the root for <code>dust_bunnies</code> under a scope whose name contains <code>u_couch</code>.</p>
 <pre><code class="language-text">wavepeek signal --waves dump.fst \
-  --scope tb.dut \
-  --recursive --max-depth 2 \
-  --filter '.*(valid|ready|data).*' \
-  --abs --max 30
+  --scope '' --recursive --max-depth 5 \
+  --filter 'u_couch.*dust_bunnies$' --max 30
 </code></pre>
-<p><code>--abs</code> prints canonical paths that can be copied into later commands. Without it, recursive output uses names relative to the selected scope.</p>
+<p>In recursive searches, replace a name-only pattern such as <code>^clk$</code> with <code>(^|\.)clk$</code> to find ordinary <code>clk</code> names at any depth.</p>
+<p>Use logical spelling in the regex. For the path <code>top."block.dot"."data.bus"</code>, include the double quotes and escape each literal dot in the pattern. Shell single quotes preserve the regex as written.</p>
+<pre><code class="language-sh">wavepeek signal --waves dump.vcd --scope top --recursive \
+  --filter '^top\.&quot;block\.dot&quot;\.&quot;data\.bus&quot;$' --abs
+</code></pre>
+<p>The default SV output prints <code>top.\block.dot .\data.bus</code>, with a space at the end of each escaped component. <code>--path-style logical</code> prints <code>top."block.dot"."data.bus"</code> for the same filter.</p>
+<p>For an indexed path such as <code>top.memory[0]</code>, use <code>--filter '^top\.memory\[0\]$'</code> to match the brackets literally.</p>
+<p>Text output uses paths relative to the selected scope by default. Use <code>--abs</code> to print full paths that can be copied into later commands.</p>
 <h2 id="what-if-the-result-is-truncated">What if the result is truncated?<a class="headerlink" href="#what-if-the-result-is-truncated" title="Permanent link">&para;</a></h2>
-<p><code>scope</code> and <code>signal</code> limit their output by default. A truncation warning means the query found more matches than it printed. Narrow the filter or hierarchy depth before raising <code>--max</code>; this usually produces a more useful result than dumping the entire design.</p>
+<p><code>scope</code> and <code>signal</code> limit their output by default. <code>--max</code> applies after filtering. A truncation warning means the query found more matches than it printed. Narrow the filter or hierarchy depth before raising <code>--max</code>.</p>
 <p>See <a href="../paths/">Paths, signals and scopes</a> for name resolution and <a href="../timeunits/">Time units and windows</a> for time-token rules.</p>
 
 
@@ -1539,10 +1544,10 @@ state kind=reg width=4
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../install-strip.js"></script>
       

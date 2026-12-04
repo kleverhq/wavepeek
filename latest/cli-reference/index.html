@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/3.2.0/cli-reference/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/cli-reference/">
       
       
         <link rel="prev" href="../extract-atb/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1721,8 +1721,12 @@
 
 Behavior:
 - Each waveform command opens one waveform dump, runs one query, writes its output, and exits.
-- Every build supports VCD and FST. FSDB requires Linux x86_64, Cargo feature `fsdb`, and the Synopsys Verdi FSDB Reader SDK.
+- Every native build supports VCD, FST, and GHW. Use uncompressed GHW recorded at 1fs.
+- FSDB requires Linux x86_64, Cargo feature `fsdb`, and the Synopsys Verdi FSDB Reader SDK.
 - SHM directories require Linux x86_64, Cargo feature `shm`, and a compatible Xcelium reader selected by XCELIUM_HOME.
+- WLF files require Linux x86_64 GNU, Cargo feature `wlf`, and a compatible Questa reader selected by QUESTA_HOME.
+- WDB files require Linux x86_64 GNU and Cargo feature `wdb`. Set XILINX_VIVADO to a compatible Vivado installation at build time.
+- VWDB directories require Linux x86_64 GNU, Cargo feature `vwdb`, and a compatible Xcelium reader selected by XCELIUM_HOME.
 - Waveform commands write text by default. Use `--json` for one JSON value or `--jsonl` for a stream of JSON records.
 - Time values use an integer and an explicit unit, for example `250ps`, `10ns`, or `2us`. Supported units are `zs`, `as`, `fs`, `ps`, `ns`, `us`, `ms`, and `s`.
 
@@ -1766,6 +1770,9 @@ Options:
 Optional features:
 - FSDB - disabled (FSDB support is currently Linux x86_64 only; reinstall with Cargo flag `--features fsdb` and provide the Synopsys Verdi FSDB Reader SDK)
 - SHM - disabled (SHM requires Linux x86_64, Cargo flag `--features shm`, and a compatible XCELIUM_HOME)
+- WLF - disabled (WLF requires Linux x86_64 GNU, Cargo flag `--features wlf`, and a compatible QUESTA_HOME)
+- WDB - disabled (WDB requires Linux x86_64 GNU, Cargo flag `--features wdb`, and XILINX_VIVADO set to a compatible Vivado installation)
+- VWDB - disabled (VWDB requires Linux x86_64 GNU, Cargo flag `--features vwdb`, and XCELIUM_HOME set to a compatible installation when building)
 </code></pre>
 <h2 id="wavepeek-info"><code>wavepeek info</code><a class="headerlink" href="#wavepeek-info" title="Permanent link">&para;</a></h2>
 <pre><code class="language-text">Show metadata for one waveform dump.
@@ -1786,7 +1793,7 @@ Usage: wavepeek info [OPTIONS] --waves &lt;FILE&gt;
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
 Output options:
       --json
@@ -1825,7 +1832,7 @@ Usage: wavepeek scope [OPTIONS] --waves &lt;FILE&gt;
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
 Selection options:
       --max-depth &lt;MAX_DEPTH&gt;
@@ -1850,6 +1857,12 @@ Output options:
       --summary
           Suppress result rows while retaining context and completeness metadata
 
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
+
       --json
           Machine-readable JSON output
 
@@ -1867,10 +1880,11 @@ Other options:
 <pre><code class="language-text">List signals in one waveform scope.
 
 Behavior:
-- Matches `--filter` against signal names and reports each signal's name, kind, and available metadata such as width.
-- Lists direct signals by default. `--recursive` also visits child scopes in stable depth-first order.
+- Lists direct signals by default and matches `--filter` against their names.
+- `--recursive` also visits child scopes in stable depth-first order. It matches `--filter` against the full logical path from the dump root, including the signal name.
+- `--scope` and `--max-depth` bound the traversal. `--max` limits the number of matches returned.
 - Reports normalized signal kinds for wires and other recorded objects.
-- Omits ambiguous FSDB paths instead of choosing a backing record and produces a coded diagnostic.
+- Omits ambiguous signal paths instead of choosing a source declaration and produces a coded diagnostic.
 - Truncation produces a coded diagnostic. An empty text result prints a short message unless `--summary` is set.
 
 Examples:
@@ -1879,9 +1893,14 @@ Examples:
     --filter '.*(clk|reset|state).*'
 
   wavepeek signal --waves dump.fst \
-    --scope tb.dut --recursive --max-depth 2 --abs
+    --scope '' --recursive --filter 'u_couch.*dust_bunnies$'
+
+  wavepeek signal --waves dump.vcd \
+    --scope top --recursive --filter '^top\.&quot;block\.dot&quot;\.&quot;data\.bus&quot;$' --abs
 
 Notes:
+- In recursive searches, replace a name-only pattern such as `^clk$` with `(^|\.)clk$` to find ordinary `clk` names at any depth.
+- Use logical path spelling in the regex. Keep any quotes in that spelling and escape regex metacharacters. `--path-style` changes the output spelling.
 - Use `--abs` to print canonical paths that can be copied into later commands.
 - See explore-dump.md for signal discovery and paths.md for path rules.
 - See machine-output.md for JSON and JSONL records.
@@ -1890,10 +1909,10 @@ Usage: wavepeek signal [OPTIONS] --waves &lt;FILE&gt; --scope &lt;SCOPE&gt;
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
       --scope &lt;SCOPE&gt;
-          Exact scope path (for example, top.cpu)
+          Exact scope path (for example, top.cpu); empty selects root-level declarations
 
 Output options:
       --max &lt;MAX&gt;
@@ -1907,6 +1926,12 @@ Output options:
       --summary
           Suppress result rows while retaining context and completeness metadata
 
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
+
       --json
           Machine-readable JSON output
 
@@ -1915,7 +1940,7 @@ Output options:
 
 Selection options:
       --filter &lt;FILTER&gt;
-          Regex filter for signal name
+          Regex for signal name, or full logical path with --recursive
 
           [default: .*]
 
@@ -1941,9 +1966,10 @@ Behavior:
 - `--at` and `--signals` accept comma-separated values, repeated options, or both. The command prints one row per `--at` value and preserves request order and duplicates.
 - Uses canonical signal paths by default. With `--scope`, names may be relative or canonical paths inside that scope, and both forms may be mixed.
 - A trailing `[msb:lsb]` selects bits from a flat integral signal. Use `[n:n]` for one bit; `[n]` remains part of an ordinary waveform path.
-- Exact waveform paths take precedence over projection syntax.
-- Text values use Verilog literals such as `8'h0f`, including `x` and `z` digits.
+- Quote or escape a literal name that ends in a range.
+- Integral values use Verilog literals such as `8'h0f`, including `x` and `z` digits. Real values use decimal notation. Text output quotes and escapes strings.
 - The command fails if a signal cannot be resolved or a requested time is finer than the dump resolution.
+- The whole command fails if a selected persistent signal has no observation at or before a requested time.
 
 Examples:
   wavepeek value --waves dump.fst \
@@ -1962,7 +1988,7 @@ Usage: wavepeek value [OPTIONS] --waves &lt;FILE&gt; --at &lt;AT&gt; --signals &
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
 Selection options:
       --at &lt;AT&gt;
@@ -1977,6 +2003,12 @@ Selection options:
 Output options:
       --abs
           Show canonical signal paths
+
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
 
       --json
           Machine-readable JSON output
@@ -1996,7 +2028,7 @@ Other options:
 
 Behavior:
 - `--on` selects events, and `--signals` selects the values printed for each event. `--signals` accepts comma-separated values, repeated options, or both.
-- Signal names may end in `[msb:lsb]`. Sparse rows, delta rows, and wildcard comparisons use the projected values. Exact waveform paths take precedence, and `[n]` remains path syntax.
+- Signal names may end in `[msb:lsb]`. Sparse rows, delta rows, and wildcard comparisons use the projected values. Quote or escape a literal name that ends in a range. `[n]` remains path syntax.
 - `--row-mode dense` prints every sampled event. `sparse` prints only samples that changed from the previous selected sample.
 - `--row-values full` prints every requested value. `delta` prints changed values, except that its first row is always full.
 - Pre-edge sampling reads values before edge-only triggers while keeping the trigger timestamp as the row time. Events without an earlier representable sample are skipped.
@@ -2022,7 +2054,7 @@ Usage: wavepeek change [OPTIONS] --waves &lt;FILE&gt; --signals &lt;SIGNALS&gt;.
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
 Selection options:
       --from &lt;FROM&gt;
@@ -2070,6 +2102,12 @@ Output options:
       --summary
           Suppress result rows while retaining context and completeness metadata
 
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
+
       --json
           Machine-readable JSON output
 
@@ -2113,7 +2151,7 @@ Usage: wavepeek property [OPTIONS] --waves &lt;FILE&gt; --on &lt;ON&gt; --eval &
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
 Selection options:
       --from &lt;FROM&gt;
@@ -2228,7 +2266,7 @@ Usage: wavepeek extract ahb [OPTIONS] --waves &lt;FILE&gt;
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
       --profile &lt;PROFILE&gt;
           AHB profile from Arm IHI 0033C
@@ -2281,6 +2319,12 @@ Output options:
       --abs
           Print canonical mapping paths in human output
 
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
+
       --json
           Machine-readable JSON output
 
@@ -2321,7 +2365,7 @@ Usage: wavepeek extract apb [OPTIONS] --waves &lt;FILE&gt;
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
       --profile &lt;PROFILE&gt;
           APB profile from Arm IHI 0024E
@@ -2370,6 +2414,12 @@ Output options:
       --abs
           Print canonical mapping and payload paths in human output
 
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
+
       --json
           Machine-readable JSON output
 
@@ -2415,7 +2465,7 @@ Usage: wavepeek extract atb [OPTIONS] --waves &lt;FILE&gt;
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
       --profile &lt;PROFILE&gt;
           ATB profile from Arm IHI 0032C Issue C
@@ -2454,6 +2504,12 @@ Output options:
 
       --abs
           Print canonical mapping and payload paths in human output
+
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
 
       --json
           Machine-readable JSON output
@@ -2498,7 +2554,7 @@ Usage: wavepeek extract axi [OPTIONS] --waves &lt;FILE&gt;
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
       --profile &lt;PROFILE&gt;
           AXI profile from Arm IHI 0022H.c or IHI 0022L
@@ -2537,6 +2593,12 @@ Output options:
 
       --abs
           Print canonical mapping and payload paths in human output
+
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
 
       --json
           Machine-readable JSON output
@@ -2579,7 +2641,7 @@ Usage: wavepeek extract axistream [OPTIONS] --waves &lt;FILE&gt;
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
       --profile &lt;PROFILE&gt;
           AXI-Stream profile from Arm IHI 0051B Issue B
@@ -2625,6 +2687,12 @@ Output options:
       --abs
           Print canonical mapping and payload paths in human output
 
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
+
       --json
           Machine-readable JSON output
 
@@ -2647,7 +2715,7 @@ Other options:
 Behavior:
 - `--on` selects edge-only events. `--when` and `--payload` are always sampled at the pre-edge sample point.
 - `--payload` accepts comma-separated values, repeated options, or both. Entries may end in `[msb:lsb]`, and request order and duplicates are preserved.
-- Use `[n:n]` for one bit. Exact waveform paths take precedence, and `[n]` remains path syntax.
+- Use `[n:n]` for one bit. Quote or escape a literal name that ends in a range. `[n]` remains path syntax.
 - In CLI mode, `--on`, `--when`, and `--payload` define one source named by `--name`.
 - A source file can define one or more sources. `--source` conflicts with `--name`, `--on`, `--when`, and `--payload`.
 - JSON and JSONL rows include `time`, `sample_time`, `source`, and ordered payload values.
@@ -2669,7 +2737,7 @@ Usage: wavepeek extract generic [OPTIONS] --waves &lt;FILE&gt;
 
 Input options:
       --waves &lt;FILE&gt;
-          Path to a VCD, FST, or FSDB file, or an SHM database directory (for example, dump.fst)
+          Path to a waveform file (VCD, FST, GHW, FSDB, WLF, WDB) or database directory (SHM, VWDB) (for example, dump.fst)
 
       --source &lt;FILE&gt;
           JSON file for multi-source extraction (for example, fifo-sources.json)
@@ -2707,6 +2775,12 @@ Output options:
 
       --abs
           Print canonical payload paths in human output
+
+      --path-style &lt;PATH_STYLE&gt;
+          Path syntax for output. Both styles are accepted as input
+
+          [default: sv]
+          [possible values: logical, sv]
 
       --json
           Machine-readable JSON output
@@ -2814,10 +2888,10 @@ Arguments:
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../install-strip.js"></script>
       

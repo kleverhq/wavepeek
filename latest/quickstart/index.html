@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/3.2.0/quickstart/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/quickstart/">
       
       
         <link rel="prev" href="..">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -594,6 +594,78 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install-with-wlf" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install with WLF
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install-with-vwdb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install with VWDB
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install-with-wdb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install with WDB
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-setup-for-shm-and-wdb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime setup for SHM and WDB
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Runtime setup for SHM and WDB">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SHM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wdb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WDB
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1441,6 +1513,78 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#install-with-wlf" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install with WLF
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install-with-vwdb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install with VWDB
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install-with-wdb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install with WDB
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-setup-for-shm-and-wdb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime setup for SHM and WDB
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Runtime setup for SHM and WDB">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SHM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wdb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WDB
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#setup-skill" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1496,7 +1640,7 @@
 <h1 id="quickstart">Quickstart<a class="headerlink" href="#quickstart" title="Permanent link">&para;</a></h1>
 <p>This page takes you from installation to your first <code>wavepeek</code> query.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
-<p>Install a prebuilt binary. Prebuilt binaries support only VCD/FST.</p>
+<p>Install a prebuilt binary for VCD, FST, or <a href="../waveforms/#ghw">GHW</a> input.</p>
 <p>To install a specific version, see the instructions for the required release on <a href="https://github.com/kleverhq/wavepeek/releases">Releases</a>.</p>
 <p>Otherwise, follow the instructions below to install the latest version.</p>
 <p>macOS and Linux:</p>
@@ -1524,16 +1668,45 @@
 Set <code>XCELIUM_HOME</code> to that installation before building:</p>
 <pre><code class="language-bash">cargo install wavepeek --features shm
 </code></pre>
-<p>Keep the selected installation available at runtime. If its <code>libsst2.so</code> has a
-SONAME, configure the dynamic loader to find the same library. For example:</p>
+<p>Keep the selected installation available at runtime. If its <code>libsst2.so</code> has an ELF SONAME, configure the loader before the first run. See <a href="#runtime-setup-for-shm-and-wdb">Runtime setup for SHM and WDB</a>.</p>
+<pre><code class="language-bash">wavepeek info --waves recording.shm
+</code></pre>
+<p>Use the complete SHM directory containing its <code>.dsn</code> and <code>.trn</code> files.</p>
+<h2 id="install-with-wlf">Install with WLF<a class="headerlink" href="#install-with-wlf" title="Permanent link">&para;</a></h2>
+<p>WLF requires Linux x86_64 GNU, a compatible Questa installation, a C11 compiler, and binutils. Set <code>QUESTA_HOME</code> to the installation before building. The SDK must provide <code>include/wlf_api.h</code> and <code>linux_x86_64/libwlf.so</code>. Ondas requires the library without an ELF SONAME.</p>
+<pre><code class="language-bash">cargo install wavepeek --features wlf
+wavepeek info --waves recording.wlf
+</code></pre>
+<p>The binary links the absolute library path. Keep the installation available at that path when running the binary. Rebuild if the SDK path changes.</p>
+<p><code>wavepeek --help</code> reports the enabled features. See <a href="../waveforms/">Waveform formats</a> for format limits.</p>
+<h2 id="install-with-vwdb">Install with VWDB<a class="headerlink" href="#install-with-vwdb" title="Permanent link">&para;</a></h2>
+<p>VWDB support requires Linux x86_64 GNU, a C++17 compiler, zlib development files, and a compatible Xcelium reader. Set <code>XCELIUM_HOME</code> to that installation when building. Keep the selected installation available at runtime.</p>
+<pre><code class="language-bash">cargo install wavepeek --features vwdb
+wavepeek info --waves ida.db/ida.vwdb
+</code></pre>
+<p>Pass the directory that contains <code>vwdb_info.json</code> and the design components. See <a href="../waveforms/#vwdb">Waveform formats</a> for recording selection. Combine features with a comma-separated list such as <code>--features shm,vwdb</code>. <code>wavepeek --help</code> reports the enabled features.</p>
+<h2 id="install-with-wdb">Install with WDB<a class="headerlink" href="#install-with-wdb" title="Permanent link">&para;</a></h2>
+<p>WDB support requires Linux x86_64 GNU, a C++17 compiler, binutils, and a compatible Vivado reader. Set <code>XILINX_VIVADO</code> to the Vivado installation before building.</p>
+<pre><code class="language-bash">cargo install wavepeek --features wdb
+</code></pre>
+<p>Configure the same installation before the first run. See <a href="#runtime-setup-for-shm-and-wdb">Runtime setup for SHM and WDB</a>.</p>
+<pre><code class="language-bash">wavepeek info --waves recording.wdb
+</code></pre>
+<h2 id="runtime-setup-for-shm-and-wdb">Runtime setup for SHM and WDB<a class="headerlink" href="#runtime-setup-for-shm-and-wdb" title="Permanent link">&para;</a></h2>
+<p>Export the variables for your reader once per shell session. Subsequent <code>wavepeek</code> commands in that shell inherit them.</p>
+<h3 id="shm">SHM<a class="headerlink" href="#shm" title="Permanent link">&para;</a></h3>
+<p>If the selected <code>libsst2.so</code> has an ELF SONAME, set <code>XCELIUM_HOME</code> to the installation used for the build and create the symlink once. This exposes the reader without also exposing Xcelium's bundled C++ runtime.</p>
 <pre><code class="language-bash">mkdir -p &quot;$HOME/.local/lib/wavepeek-shm&quot;
 ln -sfn &quot;$XCELIUM_HOME/tools/lib/64bit/libsst2.so&quot; &quot;$HOME/.local/lib/wavepeek-shm/libsst2.so&quot;
-export LD_LIBRARY_PATH=&quot;$HOME/.local/lib/wavepeek-shm${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}&quot;
-wavepeek info --waves recording.shm
 </code></pre>
-<p>Use the complete SHM directory containing its <code>.dsn</code> and <code>.trn</code> files.
-<code>--features fsdb,shm</code> enables both optional readers. <code>wavepeek --help</code> reports
-which features are enabled. See <a href="../waveforms/">Waveform formats</a> for limits.</p>
+<p>Add the symlink directory to the loader search path in each shell:</p>
+<pre><code class="language-bash">export LD_LIBRARY_PATH=&quot;$HOME/.local/lib/wavepeek-shm${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}&quot;
+</code></pre>
+<h3 id="wdb">WDB<a class="headerlink" href="#wdb" title="Permanent link">&para;</a></h3>
+<p>Set <code>XILINX_VIVADO</code> to the installation used for the build before running these commands in a new shell. Set <code>RDI_DATADIR</code> to its data directory. Add its library directory if the loader does not already find the required libraries there.</p>
+<pre><code class="language-bash">export RDI_DATADIR=&quot;$XILINX_VIVADO/data&quot;
+export LD_LIBRARY_PATH=&quot;$XILINX_VIVADO/lib/lnx64.o${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}&quot;
+</code></pre>
 <h2 id="setup-skill">Setup skill<a class="headerlink" href="#setup-skill" title="Permanent link">&para;</a></h2>
 <p>The <code>wavepeek</code> skill is bundled into the binary. Besides <code>SKILL.md</code>, it includes reference documentation, examples and helper scripts.
 To extract the skill bundle, use:</p>
@@ -1629,10 +1802,10 @@ wavepeek skill ./wavepeek-skill
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../install-strip.js"></script>
       

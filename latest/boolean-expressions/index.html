@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/3.2.0/boolean-expressions/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/boolean-expressions/">
       
       
         <link rel="prev" href="../event-expressions/">
@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -29,10 +29,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1298,6 +1298,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="1.1 Operand Types">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dump-metadata-and-logic-interpretation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dump metadata and logic interpretation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1834,6 +1851,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="1.1 Operand Types">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dump-metadata-and-logic-interpretation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dump metadata and logic interpretation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2345,11 +2379,10 @@ references such as <code>type(enum_operand_reference)::LABEL</code> (for example
 <h2 id="11-operand-types">1.1 Operand Types<a class="headerlink" href="#11-operand-types" title="Permanent link">&para;</a></h2>
 <p>Boolean expressions operate on typed operands. Operands may carry 2-state or
 4-state values internally; final property decisions are reduced to 2-state.
-The supported groups match the values and type metadata recoverable from VCD
-and FST waveform dumps, and from FSDB waveform dumps in FSDB-enabled builds.
-Dump-derived operands remain limited to the digital bit-vector and integral
-surfaces that the active backend can recover; <code>real</code> and <code>string</code> support
-follows only the explicit literal, cast, and operator caveats below.</p>
+Dump-derived operands use the encoding, width and type metadata supplied by
+Ondas. Supported expression operations on integral, real and ASCII string
+values apply to every supported input format.
+See <a href="../machine-output/">machine output</a> for the format of raw sampled values.</p>
 <ul>
 <li><code>bit-vector</code></li>
 <li><code>bit</code> - width <code>1</code>, sign <code>unsigned</code>, states <code>2-state</code></li>
@@ -2403,6 +2436,28 @@ follows only the explicit literal, cast, and operator caveats below.</p>
     participate directly in casts, implicit conversions, operators, selection,
     concatenation, or replication</li>
 </ul>
+<h3 id="dump-metadata-and-logic-interpretation">Dump metadata and logic interpretation<a class="headerlink" href="#dump-metadata-and-logic-interpretation" title="Permanent link">&para;</a></h3>
+<p>Known signedness and logic domain take precedence over type defaults. The
+stored bit width is retained even when the declaration has an integer-like
+kind. With unknown signedness, ordinary vectors and enums are unsigned;
+recognized integer-like kinds use the signedness listed above. Use
+<code>signed'(value)</code> or <code>unsigned'(value)</code> to override it. An unknown logic domain
+is evaluated as four-state, including when a declaration kind suggests a
+two-state type. These are language defaults; the source metadata stays unknown.
+Explicit cast targets retain their declared widths and state domains.</p>
+<p>Nine-state samples use <code>l -&gt; 0</code>, <code>h -&gt; 1</code>, and <code>u/w/- -&gt; x</code>; <code>0/1/x/z</code> stay
+unchanged. This rule applies to truth, equality, change/edge detection and bit
+rendering. It does not introduce full VHDL semantics. Enum identity uses
+available enumeration metadata independently of the declaration kind. A known
+<code>enum</code> declaration without a recovered table retains its category; operations
+requiring unavailable type or label information report a metadata error.
+Explicit vector casts still operate on the underlying bits. Labels match the original full-width nine-state key before conversion; labels may be
+unavailable or absent for a value. Enum constants use the same conversion when
+evaluated. Selections use normalized bit positions; declaration ranges remain
+metadata for hierarchy composition, as described in <a href="../paths/">paths</a>.</p>
+<p>Missing samples remain distinct from observed <code>x</code> at the reading boundary.
+An integral expression with no sample evaluates to unknown bits; missing real
+or string operands report a runtime error.</p>
 <h2 id="12-operand-forms">1.2 Operand Forms<a class="headerlink" href="#12-operand-forms" title="Permanent link">&para;</a></h2>
 <p>This section lists the leaf forms that can appear as direct operands.</p>
 <h3 id="121-literals">1.2.1 Literals<a class="headerlink" href="#121-literals" title="Permanent link">&para;</a></h3>
@@ -2433,8 +2488,12 @@ follows only the explicit literal, cast, and operator caveats below.</p>
 <h3 id="122-primary-expressions">1.2.2 Primary Expressions<a class="headerlink" href="#122-primary-expressions" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>operand reference</code></li>
+<li>a resolved signal reference uses the operand type defined by dump metadata</li>
+<li>qualified paths can contain JSON-quoted components, such as <code>top."a.b".c</code></li>
+<li><code>$signal("path")</code> explicitly references a path encoded as a JSON string;
+    use <code>$signal("\"root.name\"")</code> for a quoted root name</li>
 <li>
-<p>a resolved signal reference uses the operand type defined by dump metadata</p>
+<p>a standalone quoted token remains a string literal; see <a href="../paths/">paths</a></p>
 </li>
 <li>
 <p><code>literal</code></p>
@@ -2742,6 +2801,10 @@ bit-vector, including derived packed values such as the result of selection,
 concatenation, or replication. Selection of scalar integral values is still
 invalid.</p>
 <h3 id="153-selection-operators">1.5.3 Selection Operators<a class="headerlink" href="#153-selection-operators" title="Permanent link">&para;</a></h3>
+<p>A path with one terminal decimal index such as <code>top.mem[-1]</code> refers to the
+indexed declaration when that exact name exists. Otherwise the brackets form a
+bit-select. Use <code>$signal("top.mem")[-1]</code> to select a bit from <code>top.mem</code> explicitly.
+Use <code>$signal("top.matrix[1][2]")</code> to reference an element with multiple indices.</p>
 <p>Selection supports bit-select <code>expr[idx]</code>, non-indexed part-select
 <code>expr[msb:lsb]</code>, and indexed part-select <code>expr[base +: width]</code> /
 <code>expr[base -: width]</code>. In non-indexed part-select, <code>msb</code> and <code>lsb</code> are
@@ -3040,10 +3103,10 @@ integer_like_type ::= &quot;byte&quot;
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../install-strip.js"></script>
       

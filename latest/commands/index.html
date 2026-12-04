@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/3.2.0/commands/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/commands/">
       
       
         <link rel="prev" href="../quickstart/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1521,6 +1521,7 @@
 <h2 id="human-readable-and-machine-readable-modes">Human-readable and machine-readable modes<a class="headerlink" href="#human-readable-and-machine-readable-modes" title="Permanent link">&para;</a></h2>
 <p>Waveform commands default to human-readable output. Machine-readable output is enabled explicitly with <code>--json</code> for a complete JSON value or <code>--jsonl</code> for a newline-delimited stream of records.</p>
 <p>Human-readable output is optimized for compact operator use and may vary when formatting improves. Use <code>--json</code> when a client wants one complete result. Use <code>--jsonl</code> when a client wants to consume waveform rows incrementally.</p>
+<p><code>--path-style logical|sv</code> selects path spelling for <code>scope</code>, <code>signal</code>, <code>value</code>, <code>change</code>, and each <code>extract</code> subcommand. All output modes default to <code>sv</code>. Use <code>--path-style logical</code> to retain logical spelling. Filters and includes use logical spellings. See <a href="../paths/">Path and scope resolution</a>.</p>
 <h2 id="bounded-output">Bounded Output<a class="headerlink" href="#bounded-output" title="Permanent link">&para;</a></h2>
 <p><code>wavepeek</code> is designed to avoid flooding terminals and LLM context windows. Commands therefore keep output bounded by default through one or more of these mechanisms:</p>
 <ul>
@@ -1531,7 +1532,7 @@
 <p>When a command truncates output because of an active limit, it emits a warning diagnostic. <code>change</code>, <code>property</code>, and <code>extract</code> use <code>--max</code> for event-row limits.</p>
 <p>Every successful command with numeric or unlimited <code>--max</code> reports <code>complete</code>, <code>returned</code>, <code>limit</code>, and <code>total</code> in machine output. Unlimited <code>--max</code> is represented by <code>limit: null</code>. A numeric result becomes incomplete only after the command finds another matching public item beyond the limit. Reaching the selected result-set end makes <code>total</code> exact; otherwise <code>total</code> remains unknown unless the command already collected the full selected set. <code>--max unlimited</code> completes the scan and reports an exact total. Depth options such as <code>--max-depth</code> define the selected set and do not count as incomplete results.</p>
 <p>Pass <code>--summary</code> when only completeness metadata, optional command context, and diagnostics are needed. The command performs the same selection, filtering, limit checks, and early termination but suppresses result rows. Human mode prints the four summary fields; JSON omits <code>data</code>; JSONL emits no <code>data</code> records and places the summary in its terminal <code>end</code> record.</p>
-<p><code>change</code> applies its <code>--max</code> limit after row-mode filtering. Dense mode counts every selected event that can be sampled; sparse mode counts only selected samples whose requested values changed from the previous selected sample.</p>
+<p><code>change</code> applies its <code>--max</code> limit after row-mode filtering. Dense mode counts every selected event that can be sampled; sparse mode counts only selected samples whose requested values changed from the previous emitted sample. Sparse mode starts from the values at <code>--from</code> and does not emit that initial state. Delta rows include all values in the first row, then only values changed since the previous emitted row.</p>
 <h2 id="deterministic-ordering">Deterministic Ordering<a class="headerlink" href="#deterministic-ordering" title="Permanent link">&para;</a></h2>
 <p>Deterministic output is a repository-wide design requirement. Given identical input data and identical command arguments, <code>wavepeek</code> must emit results in a stable order.</p>
 <p>The list-valued <code>value --at</code>, <code>value --signals</code>, <code>change --signals</code>, and <code>extract generic --payload</code> options accept comma-separated values, repeated options, or both. Mixed forms flatten in command-line order and preserve duplicates.</p>
@@ -1594,10 +1595,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../install-strip.js"></script>
       

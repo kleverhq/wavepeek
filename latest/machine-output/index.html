@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/3.2.0/machine-output/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/machine-output/">
       
       
         <link rel="prev" href="../cli-reference/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1636,22 +1636,23 @@
 <li><code>--json</code> carries non-fatal diagnostics inside one JSON result.</li>
 <li><code>--jsonl</code> writes one JSON object per stdout line and carries diagnostics as stream records.</li>
 </ul>
-<p>If a downstream consumer intentionally closes stdout early, <code>wavepeek</code> stops writing and exits successfully. Human-mode failures leave stdout empty and write the fatal error to stderr. Machine-mode failures write a fatal object to stdout and do not duplicate it on stderr. With <code>DEBUG=1</code>, debug telemetry remains JSON on stderr in every mode.</p>
+<p>If a downstream consumer intentionally closes stdout early, <code>wavepeek</code> stops writing and exits successfully. Human-mode failures leave stdout empty and write the fatal error to stderr. Machine-mode failures write a fatal object to stdout and do not duplicate it on stderr. Native readers may also write diagnostics to stderr in any mode. Ondas suppresses FSDB reader stdout. With <code>DEBUG=1</code>, WavePeek debug telemetry remains JSON on stderr in every mode.</p>
 <h2 id="2-json-envelopes">2. JSON envelopes<a class="headerlink" href="#2-json-envelopes" title="Permanent link">&para;</a></h2>
 <p>A successful <code>--json</code> command emits <code>type</code>, <code>command</code>, optional <code>context</code>, optional <code>data</code>, optional <code>summary</code>, and <code>diagnostics</code>. <code>type</code> is <code>result</code>. When present, <code>data</code> is an array; <code>diagnostics</code> is an array. <code>info</code> returns one metadata row; an empty query returns <code>data: []</code>. Commands with numeric or unlimited <code>--max</code> always include <code>summary</code>.</p>
 <pre><code class="language-json">{&quot;type&quot;:&quot;result&quot;,&quot;command&quot;:&quot;info&quot;,&quot;data&quot;:[{&quot;time_unit&quot;:&quot;1ns&quot;,&quot;time_start&quot;:&quot;0ns&quot;,&quot;time_end&quot;:&quot;10ns&quot;}],&quot;diagnostics&quot;:[]}
 </code></pre>
 <pre><code class="language-json">{&quot;type&quot;:&quot;result&quot;,&quot;command&quot;:&quot;value&quot;,&quot;context&quot;:{&quot;scope&quot;:&quot;top&quot;},&quot;data&quot;:[{&quot;time&quot;:&quot;5ns&quot;,&quot;signals&quot;:[{&quot;path&quot;:&quot;top.clk&quot;,&quot;relative_path&quot;:&quot;clk&quot;,&quot;value&quot;:&quot;1'h1&quot;}]}],&quot;diagnostics&quot;:[]}
 </code></pre>
-<p>A <code>signal</code> row contains the leaf <code>name</code>, canonical <code>path</code>, path relative to the exact selected scope in <code>relative_path</code>, normalized <code>kind</code>, and optional <code>width</code>. Immediate children use their basename as <code>relative_path</code>; descendants retain the child scope path:</p>
+<p>A <code>signal</code> row contains the leaf <code>name</code>, full <code>path</code>, path relative to the exact selected scope in <code>relative_path</code>, normalized <code>kind</code>, and optional <code>width</code>. Immediate children use their basename as <code>relative_path</code>; descendants retain the child scope path:</p>
 <pre><code class="language-json">{&quot;type&quot;:&quot;result&quot;,&quot;command&quot;:&quot;signal&quot;,&quot;context&quot;:{&quot;scope&quot;:&quot;top&quot;},&quot;data&quot;:[{&quot;name&quot;:&quot;valid&quot;,&quot;path&quot;:&quot;top.cpu.valid&quot;,&quot;relative_path&quot;:&quot;cpu.valid&quot;,&quot;kind&quot;:&quot;wire&quot;,&quot;width&quot;:1}],&quot;summary&quot;:{&quot;complete&quot;:true,&quot;returned&quot;:1,&quot;limit&quot;:50,&quot;total&quot;:1},&quot;diagnostics&quot;:[]}
 </code></pre>
 <p>Protocol extractors put command-wide metadata in <code>context</code> and rows directly in <code>data</code>:</p>
 <pre><code class="language-json">{&quot;type&quot;:&quot;result&quot;,&quot;command&quot;:&quot;extract apb&quot;,&quot;context&quot;:{&quot;name&quot;:&quot;apb&quot;,&quot;profile&quot;:&quot;apb4&quot;,&quot;issue&quot;:&quot;E&quot;,&quot;pready_mode&quot;:&quot;mapped&quot;,&quot;include_wait&quot;:false,&quot;mappings&quot;:{&quot;pclk&quot;:{&quot;path&quot;:&quot;top.uart_apb_p_clk_i&quot;},&quot;penable&quot;:{&quot;path&quot;:&quot;top.uart_apb_penable_o&quot;},&quot;pready&quot;:{&quot;path&quot;:&quot;top.uart_apb_pready_i&quot;},&quot;psel&quot;:{&quot;path&quot;:&quot;top.uart_apb_psel_o&quot;},&quot;pwrite&quot;:{&quot;path&quot;:&quot;top.uart_apb_pwrite_o&quot;}}},&quot;data&quot;:[{&quot;time&quot;:&quot;5ns&quot;,&quot;sample_time&quot;:&quot;4ns&quot;,&quot;profile&quot;:&quot;apb4&quot;,&quot;event&quot;:&quot;setup&quot;,&quot;direction&quot;:&quot;write&quot;,&quot;payload&quot;:{&quot;pwrite&quot;:&quot;1'h1&quot;}}],&quot;summary&quot;:{&quot;complete&quot;:true,&quot;returned&quot;:1,&quot;limit&quot;:50,&quot;total&quot;:1},&quot;diagnostics&quot;:[]}
 </code></pre>
-<p>Machine-readable <code>path</code> fields are canonical. For a flat <code>[msb:lsb]</code> projection in <code>value</code>, <code>change</code>, or <code>extract generic</code>, <code>path</code> is the canonical source path plus the range and <code>relative_path</code> is the scoped relative source path plus the same range; no separate projection field is emitted. Scoped <code>signal</code>, <code>value</code>, <code>change</code>, and <code>extract generic</code> results include the exact selected scope in <code>context.scope</code>, including when <code>data</code> is empty. Their signal or payload rows also include <code>relative_path</code>; immediate children use a basename and descendants retain their child scope components. Without <code>--scope</code>, <code>value</code>, <code>change</code>, and <code>extract generic</code> omit both <code>context</code> and <code>relative_path</code> in JSON; their JSONL <code>begin</code> records also omit <code>context</code>. Command-specific context and row fields are defined below. Waveform commands support JSON envelopes. Unsupported <code>--json</code> combinations fail as argument errors.</p>
+<p>Machine-readable paths and leaf names use the selected <code>--path-style</code>, which defaults to <code>sv</code> in both JSON and JSONL. This includes paths in protocol <code>context.mappings</code> and the selected scope in <code>context.scope</code>. Keep the terminating ASCII space of an SV escape when reusing a decoded JSON string as a selector. For a flat <code>[msb:lsb]</code> projection in <code>value</code>, <code>change</code>, or <code>extract generic</code>, <code>path</code> contains the base path and the range. See <a href="../paths/">path resolution</a>.</p>
+<p>Scoped <code>signal</code>, <code>value</code>, <code>change</code>, and <code>extract generic</code> results include <code>context.scope</code> even when <code>data</code> is empty. Their rows also include <code>relative_path</code>, which omits the scope prefix. Immediate children use a basename and descendants retain their child scope components. Without <code>--scope</code>, <code>value</code>, <code>change</code>, and <code>extract generic</code> omit both <code>context</code> and <code>relative_path</code> in JSON. Their JSONL <code>begin</code> records also omit <code>context</code>.</p>
 <h3 id="command-data-contracts">Command data contracts<a class="headerlink" href="#command-data-contracts" title="Permanent link">&para;</a></h3>
-<p>In the compact record notation below, <code>?</code> marks a field that is omitted when it does not apply. <code>Time</code> is a normalized integer time token, <code>Path</code> is a canonical waveform path, and <code>Value</code> is a normalized Verilog-style sampled value such as <code>8'h0f</code>.</p>
+<p>In the compact record notation below, <code>?</code> marks a field that is omitted when it does not apply. <code>Time</code> is a normalized integer time token, <code>Path</code> is a waveform path in the selected style, and <code>Value</code> is a string.</p>
 <p>The non-protocol commands use these contexts and rows:</p>
 <pre><code class="language-text">info
   context: none
@@ -1669,12 +1670,14 @@ signal
 value
   context?: { scope: Path }
   row: { time: Time,
-         signals: [{ path: Path, relative_path?: string, value: Value }] }
+         signals: [{ path: Path, relative_path?: string, value: Value,
+                     value_kind?: &quot;real&quot; | &quot;string&quot; }] }
 
 change
   context?: { scope: Path }
   row: { time: Time, sample_time: Time,
-         signals: [{ path: Path, relative_path?: string, value: Value }] }
+         signals: [{ path: Path, relative_path?: string, value: Value,
+                     value_kind?: &quot;real&quot; | &quot;string&quot; }] }
 
 property
   context: none
@@ -1684,9 +1687,12 @@ property
 extract generic
   context?: { scope: Path }
   row: { time: Time, sample_time: Time, source: string,
-         payload: [{ path: Path, relative_path?: string, value: Value }] }
+         payload: [{ path: Path, relative_path?: string, value: Value,
+                     value_kind?: &quot;real&quot; | &quot;string&quot; }] }
 </code></pre>
 <p><code>change.signals</code> follows <code>--row-values</code>: full rows contain every requested signal, while delta rows may contain a subset or be empty. The first emitted delta row is full. <code>extract generic.payload</code> preserves the declared order and duplicates.</p>
+<p>For <code>value</code>, <code>change</code>, and <code>extract generic</code>, a real sample has <code>"value_kind":"real"</code> and a string sample has <code>"value_kind":"string"</code>. An integral sample uses a Verilog literal such as <code>"8'h0f"</code>. A raw event uses <code>"0'h0"</code>. Both omit <code>value_kind</code>.</p>
+<p>A finite real uses a round-trip decimal string with the shortest significant digits, such as <code>"0.1"</code>. The two zeros use <code>"0.0"</code> and <code>"-0.0"</code>. The special values use <code>"NaN"</code>, <code>"Infinity"</code>, and <code>"-Infinity"</code>. All NaN samples use the same token. A string sample contains the decoded text, including an empty string when present. String support follows the selected reader.</p>
 <p><code>ScopeKind</code> is <code>module</code>, <code>task</code>, <code>function</code>, <code>begin</code>, <code>fork</code>, <code>generate</code>, <code>struct</code>, <code>union</code>, <code>class</code>, <code>interface</code>, <code>package</code>, <code>program</code>, or <code>unknown</code>.</p>
 <p><code>SignalKind</code> is one of:</p>
 <pre><code class="language-text">event integer parameter real reg supply0 supply1 time
@@ -1694,6 +1700,11 @@ tri triand trior trireg tri0 tri1 wand wire wor string
 port sparse_array real_time real_parameter bit logic int
 short_int long_int byte enum short_real boolean bit_vector
 </code></pre>
+<p>Signal kind aliases normalize declaration spellings, including <code>shortint</code> to
+<code>short_int</code>, <code>longint</code> to <code>long_int</code> and VHDL logic spellings to <code>logic</code> or
+<code>bit_vector</code>. They do not determine numeric semantics. Raw events have
+<code>kind: "event"</code> and <code>width: 0</code> in every format. Their bit-oriented display is
+<code>0'h0</code>; occurrence tests belong to event expressions, not that display.</p>
 <p>Protocol extractors use a common mapping form:</p>
 <pre><code class="language-text">mappings: { &quot;&lt;standard-signal-name&gt;&quot;: { &quot;path&quot;: Path }, ... }
 payload:  { &quot;&lt;standard-signal-name&gt;&quot;: Value, ... }
@@ -1867,7 +1878,7 @@ row: { time: Time, sample_time: Time,
 <p><code>--summary</code> also suppresses human result rows. Human mode retains command-wide context when present, prints the four summary fields, and writes diagnostics to stderr as usual.</p>
 <p><code>--json</code> and <code>--jsonl</code> are mutually exclusive selectors and may appear before or after the complete waveform command path. They are recognized only as options before the <code>--</code> option terminator, not inside another option's value. When both are present, their argument error uses JSONL. JSONL is available on waveform commands only. Help and version output remain human-readable and ignore either selector.</p>
 <h2 id="4-diagnostics">4. Diagnostics<a class="headerlink" href="#4-diagnostics" title="Permanent link">&para;</a></h2>
-<p>Diagnostics do not change the exit code. Common cases are truncation, unmatched protocol extraction candidates, and ambiguous FSDB signals. Explicitly unlimited limits do not emit diagnostics, and valid queries with no matching rows do not emit an empty-result diagnostic; machine clients distinguish those outcomes through <code>summary.limit</code>, available data, and the result counts.</p>
+<p>Diagnostics do not change the exit code. Common cases are truncation, unmatched protocol extraction candidates, and ambiguous source declarations. Explicitly unlimited limits do not emit diagnostics, and valid queries with no matching rows do not emit an empty-result diagnostic; machine clients distinguish those outcomes through <code>summary.limit</code>, available data, and the result counts.</p>
 <p>Human-readable diagnostics use:</p>
 <pre><code class="language-text">info: &lt;message&gt;
 warning[WPK-W0002]: &lt;message&gt;
@@ -1879,7 +1890,7 @@ error[WPK-E0001]: &lt;message&gt;
 <pre><code class="language-text">fatal: &lt;category&gt;: &lt;message&gt;
 </code></pre>
 <p><code>--json</code> instead writes exactly one flat object to stdout:</p>
-<pre><code class="language-json">{&quot;type&quot;:&quot;fatal&quot;,&quot;code&quot;:&quot;WPK-F0002&quot;,&quot;message&quot;:&quot;cannot open 'missing.vcd': No such file or directory&quot;}
+<pre><code class="language-json">{&quot;type&quot;:&quot;fatal&quot;,&quot;code&quot;:&quot;WPK-F0002&quot;,&quot;message&quot;:&quot;cannot read metadata from 'missing.vcd': I/O error: No such file or directory&quot;}
 </code></pre>
 <p><code>--jsonl</code> writes the same flat fields plus <code>seq</code>. A failure before <code>begin</code> has <code>seq: 0</code>. A failure after records have been written uses the next sequence number, is the last record, and replaces <code>end</code>. Fatal records never contain <code>command</code>.</p>
 <pre><code class="language-jsonl">{&quot;type&quot;:&quot;fatal&quot;,&quot;seq&quot;:0,&quot;code&quot;:&quot;WPK-F0001&quot;,&quot;message&quot;:&quot;unrecognized subcommand 'unknown'&quot;}
@@ -1924,6 +1935,7 @@ error[WPK-E0001]: &lt;message&gt;
 </tbody>
 </table>
 <p>The <code>message</code> is the error text without the human <code>fatal: &lt;category&gt;:</code> prefix. Fatal objects are never wrapped in a JSON success envelope. A successful JSON invocation still emits exactly one result; a successful JSONL stream still ends with exactly one <code>end</code>.</p>
+<p>Waveform failures are classified from typed reader errors before path and operation context are added. I/O, unknown format, missing backend or runtime, malformed data, unsupported input or source features, and unclassified backend failures use <code>WPK-F0002</code>; their messages preserve the distinct causes. Unsupported signal encodings and non-ASCII string samples use <code>WPK-F0004</code>. Invalid handles, selections, query times, trace coverage, compositions, or backend choices made by WavePeek use <code>WPK-F0006</code>. A file extension never overrides the reader's cause. Message wording and native diagnostic text are not recovery codes; fatal fields, categories, and exit codes are stable.</p>
 <p>Exit codes do not depend on output mode:</p>
 <table>
 <thead>
@@ -1997,10 +2009,10 @@ error[WPK-E0001]: &lt;message&gt;
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../install-strip.js"></script>
       

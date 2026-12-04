@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/3.2.0/paths/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/paths/">
       
       
         <link rel="prev" href="../waveforms/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -725,10 +725,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#bit-projections" class="md-nav__link">
+  <a href="#expression-names" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Bit projections
+        Expression names
       
     </span>
   </a>
@@ -736,10 +736,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fsdb-ambiguous-paths" class="md-nav__link">
+  <a href="#bit-projections-and-composite-signals" class="md-nav__link">
     <span class="md-ellipsis">
       
-        FSDB ambiguous paths
+        Bit projections and composite signals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ambiguous-declarations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ambiguous declarations
       
     </span>
   </a>
@@ -1386,10 +1397,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#bit-projections" class="md-nav__link">
+  <a href="#expression-names" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Bit projections
+        Expression names
       
     </span>
   </a>
@@ -1397,10 +1408,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fsdb-ambiguous-paths" class="md-nav__link">
+  <a href="#bit-projections-and-composite-signals" class="md-nav__link">
     <span class="md-ellipsis">
       
-        FSDB ambiguous paths
+        Bit projections and composite signals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ambiguous-declarations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ambiguous declarations
       
     </span>
   </a>
@@ -1428,27 +1450,47 @@
 
 
 <h1 id="path-and-scope-resolution">Path and scope resolution<a class="headerlink" href="#path-and-scope-resolution" title="Permanent link">&para;</a></h1>
-<p>This page explains how <code>wavepeek</code> deals with names and paths, including canonical and relative paths and bit projections.</p>
-<p>Normally, <code>wavepeek</code> uses canonical dump-derived paths (also called canonical full paths) for every query. Some commands also support shorter relative paths.</p>
+<p>WavePeek formats paths from exact Ondas hierarchy components separated by dots. The default <code>sv</code> style preserves explicit SystemVerilog escapes supplied by the waveform reader and escapes names outside the bare-name pattern when representable. An ASCII space terminates each escaped name, even at the end of a path.</p>
+<p>Use <code>--path-style logical</code> when a consumer expects logical spelling or for names that SV cannot represent. Logical style writes names matching <code>[A-Za-z_][A-Za-z0-9_$]*</code> bare and uses JSON string syntax for other names.</p>
+<pre><code class="language-text">top.cpu.valid
+top.&quot;a.b&quot;.c
+top.&quot;a.b.c&quot;
+top.&quot;literal[7:0]&quot;
+</code></pre>
+<p>The middle two paths select different declarations. One or more indices can follow a name in the same component, as in <code>top.u_reg[0].q</code> and <code>top.matrix[1][2]</code>. Brackets inside a quoted or escaped name are literal characters. For example, <code>top."matrix[1][2]"</code> selects the literal name. Listing paths can be reused in selections. Scope depth counts components, regardless of punctuation inside a name.</p>
+<p>Both styles are accepted as input. Filters, includes, and path suggestions use the canonical logical spelling, including its quotes.</p>
+<p>An unrepresentable result path in SV style returns <code>WPK-F0001</code> with the message <code>--path-style sv: path component cannot be represented in Verilog</code> followed by the component name. For example, use <code>--path-style logical</code> to list a name such as <code>zété</code>.</p>
+<p>Use shell single quotes to preserve quotes, backslashes, and spaces. Commas separate <code>--signals</code> and CLI <code>--payload</code> entries outside quoted or escaped components. Order and duplicates are preserved.</p>
+<pre><code class="language-sh">wavepeek value --waves dump.vcd --at 10ns \
+  --signals 'top.&quot;literal[7:0]&quot;,top.literal'
+wavepeek value --waves dump.vcd --at 0ns \
+  --signals 'top.&quot;u_reg[0]&quot;.q'
+# @0ns top.\u_reg[0] .q=1'h1
+</code></pre>
 <h2 id="relative-paths">Relative paths<a class="headerlink" href="#relative-paths" title="Permanent link">&para;</a></h2>
-<p>To reduce boilerplate on deep hierarchies most query commands support <code>--scope</code> (<code>signal</code>, <code>value</code>, <code>change</code>, <code>property</code>, <code>extract</code>) and accept shorter names relative to the selected scope and canonical paths inside it. With <code>--scope top</code>, both <code>cpu.valid</code> and <code>top.cpu.valid</code> resolve to the same signal, and both forms may appear in one request. Every name that does not begin with the exact selected-scope prefix is interpreted relative to that scope, so it cannot select a canonical path outside the scope.</p>
-<p>Full canonical paths (without <code>--scope</code>):</p>
-<pre><code class="language-text">wavepeek value --waves dump.vcd --at 10ns --signals top.cpu.clk,top.cpu.state,top.cpu.csr.status
+<p><code>signal</code>, <code>value</code>, <code>change</code>, <code>property</code>, and <code>extract</code> support <code>--scope</code>. With <code>--scope top</code>, both <code>cpu.valid</code> and <code>top.cpu.valid</code> resolve inside that scope. Names without the exact selected scope's component prefix are relative to it. Use <code>signal --scope ''</code> for root-level declarations; add <code>--recursive</code> to include signals in child scopes.</p>
+<p>Protocol <code>--map</code> with <code>--scope</code> takes one local component and an optional projection, for example <code>tdata=data[3:0]</code>.</p>
+<pre><code class="language-sh">wavepeek value --waves dump.vcd --at 10ns \
+  --scope 'top.&quot;a.b&quot;' --signals c
 </code></pre>
-<p>With <code>--scope &lt;path&gt;</code>:</p>
-<pre><code class="language-text">wavepeek value --waves dump.vcd --at 10ns --scope top.cpu --signals clk,state,csr.status
-# or
-wavepeek value --waves dump.vcd --at 10ns --scope top.cpu --signals clk,top.cpu.state,csr.status
+<p>Human output supports <code>--abs</code> for full paths. Machine output reports full paths in <code>path</code> and omits the selected scope from <code>relative_path</code>. Both fields use the selected style. Reuse the full <code>path</code> as a selector. A relative suffix can start with the same components as <code>--scope</code>, which the selector parser reads as an already-qualified path.</p>
+<h2 id="expression-names">Expression names<a class="headerlink" href="#expression-names" title="Permanent link">&para;</a></h2>
+<p>Event and Boolean expressions accept qualified paths with quoted components, such as <code>top."a.b".c</code>. A standalone quoted token in a Boolean expression remains a string literal. Use <code>$signal("path")</code> to name a signal explicitly; its argument is a JSON string containing the path. This also addresses quoted root names and names containing expression operators or reserved words. Scope resolution is the same as for ordinary signal operands. An expression selection after <code>$signal(...)</code> applies to that resolved operand, rather than looking up another declaration with an appended index.</p>
+<pre><code class="language-sh">wavepeek property --waves dump.vcd --on 'posedge top.clk' \
+  --eval 'top.&quot;a.b&quot;.c == 34'
+wavepeek property --waves dump.vcd --on 'posedge top.clk' \
+  --eval '$signal(&quot;\&quot;root.name\&quot;&quot;) == 1'
 </code></pre>
-<p>Commands that print signal paths in human output support <code>--abs</code> when relative output is possible. This includes <code>signal</code>, <code>value</code>, <code>change</code>, and the <code>extract</code> subcommands.</p>
-<h2 id="bit-projections">Bit projections<a class="headerlink" href="#bit-projections" title="Permanent link">&para;</a></h2>
-<p><code>value --signals</code>, <code>change --signals</code>, and <code>extract generic</code> payloads may append one flat static decimal <code>[msb:lsb]</code> projection. Resolution first tries the complete token as a waveform path, then removes one trailing projection and resolves its base. <code>[n]</code> therefore remains ordinary waveform path syntax; use <code>[n:n]</code> for one projected bit. Projection indexes normalized sampled bits with bit zero at the right. These request lists preserve order and duplicates, including overlapping projections and a projection beside its complete source.</p>
-<pre><code class="language-text">wavepeek value --waves dump.vcd --at 10ns --scope top.cpu --signals 'state[7:4],top.cpu.data[31:16]'
+<p>SystemVerilog escaped identifiers require terminating whitespace. <code>top.\a.b .c</code> identifies the same components as <code>top."a.b".c</code>. Event and Boolean operands accept signed hierarchy indices such as <code>top.\a.b [-1].c</code>. An escaped event name can be followed by <code>.triggered()</code>, as in <code>top.\ev.pulse .triggered()</code>.</p>
+<h2 id="bit-projections-and-composite-signals">Bit projections and composite signals<a class="headerlink" href="#bit-projections-and-composite-signals" title="Permanent link">&para;</a></h2>
+<p><code>value --signals</code>, <code>change --signals</code>, and <code>extract</code> payload selectors accept one trailing static decimal <code>[msb:lsb]</code> projection. A range outside quotes or an escaped name selects bits from the base declaration. Use <code>top.data[3:0]</code> for a projection and <code>top."data[3:0]"</code> for the literal name. <code>[n]</code> selects an array element. Use <code>[n:n]</code> for one projected bit. An indexed declaration such as <code>mem[0]</code> or <code>matrix[1][2]</code> can be the base. Bit zero is the rightmost normalized sampled bit.</p>
+<pre><code class="language-sh">wavepeek value --waves dump.vcd --at 10ns \
+  --signals 'top.data[7:4],top.matrix[1][2][3:0]'
 </code></pre>
-<h2 id="fsdb-ambiguous-paths">FSDB ambiguous paths<a class="headerlink" href="#fsdb-ambiguous-paths" title="Permanent link">&para;</a></h2>
-<p>Older versions of Verdi can dump two distinct signals with exactly the same metadata under some circumstances. For example, a dump may contain <code>top.tx.opcode</code> (<code>opcode</code> is a struct field) and <code>top.opcode</code> (a logic signal), while the standalone FSDB does not expose enough information to recover both original paths.</p>
-<p>If distinct FSDB records map to one canonical signal path, <code>wavepeek</code> quarantines that path instead of selecting a backing record. Scopes and unambiguous signals remain available. Signal listings omit quarantined paths with a diagnostic, while an explicit reference to one fails as an ambiguous signal.</p>
-<p>Ambiguous-signal errors describe each candidate's scope, kind, width, and declared range in deterministic order. Candidate numbers are local to the diagnostic; they do not select a backing record.</p>
+<p>Names such as <code>memory[0]</code> do not create scopes or prove array structure. A trailing projection can select bits of such a declaration, for example <code>top.mem[0][7:0]</code>. WavePeek delegates selector resolution and scope qualification to Ondas.</p>
+<p>Ondas normalizes confirmed VCD split declarations into one ordinary signal before publishing the hierarchy. The parts must share an exact name and owning scope, have compatible metadata, and cover contiguous, non-overlapping, consistently directed ranges. For scalar parts, higher indices occupy more significant bits. Independent aliases remain available. Other formats retain their Ondas declarations without WavePeek reconstruction. If some parts have observations, missing parts contribute X; if all parts are missing, the whole signal and its projections are missing.</p>
+<h2 id="ambiguous-declarations">Ambiguous declarations<a class="headerlink" href="#ambiguous-declarations" title="Permanent link">&para;</a></h2>
+<p>Distinct source declarations can have the same exact path. Listings omit an ambiguous path with <code>WPK-W0005</code>, and explicit selection fails without choosing a candidate. This rule applies to every format. Shared alias histories do not merge declarations or make different paths ambiguous. Canonical quoting prevents collisions caused by flattening different component sequences.</p>
 
 
 
@@ -1498,10 +1540,10 @@ wavepeek value --waves dump.vcd --at 10ns --scope top.cpu --signals clk,top.cpu.
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../install-strip.js"></script>
       

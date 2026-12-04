@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/3.2.0/event-expressions/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/event-expressions/">
       
       
         <link rel="prev" href="../machine-output/">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1517,15 +1517,23 @@ by <code>--eval</code>. <code>extract</code> does not support wildcard triggers.
 <p>A name may appear as a simple signal, a hierarchical path, or another canonical
 dump-derived signal token accepted by the command surface. With <code>--scope</code>, names
 may be relative or canonical paths inside that scope, and both forms may be
-mixed. Names must resolve to signals; unresolved names are errors.</p>
+mixed. Names must resolve to signals; unresolved names are errors. Qualified
+paths may contain JSON-quoted components. <code>$signal("path")</code> explicitly supplies
+a path as a JSON string, including quoted root names and reserved words. See
+<a href="../paths/">path resolution</a>.</p>
 <h2 id="13-basic-event-semantics">1.3 Basic Event Semantics<a class="headerlink" href="#13-basic-event-semantics" title="Permanent link">&para;</a></h2>
 <p>Named event <code>name</code> means any value change of that signal. Wildcard event <code>*</code>
 means any value change in the tracked set defined by the command. Edge events
 use the previous sampled value strictly before the candidate timestamp and the
 current sampled value at that timestamp.</p>
 <p>Only the least-significant bit participates in edge classification. Nine-state
-waveform values <code>h</code>, <code>u</code>, <code>w</code>, <code>l</code>, and <code>-</code> are normalized to <code>x</code> before edge
-classification.</p>
+values use <code>l -&gt; 0</code>, <code>h -&gt; 1</code>, and <code>u/w/- -&gt; x</code>; <code>0/1/x/z</code> stay unchanged.
+The same conversion applies to named and wildcard value changes, so <code>h -&gt; 1</code>
+is not a value change and <code>l -&gt; h</code> is a positive edge.</p>
+<p>Raw event operands use observed occurrences at the exact tick, with no
+persistent state. <code>.triggered()</code> tests whether that count is positive; quiet
+ticks are false. Counts reflect the reader's observations, which may omit
+source occurrences.</p>
 <p>Edge classification follows SystemVerilog clocking-event semantics:</p>
 <ul>
 <li><code>posedge</code> matches <code>0 -&gt; 1/x/z</code> and <code>x/z -&gt; 1</code></li>
@@ -1623,10 +1631,10 @@ basic_event ::= &quot;*&quot;
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../install-strip.js"></script>
       

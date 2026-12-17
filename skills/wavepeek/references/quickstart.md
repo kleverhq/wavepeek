@@ -157,6 +157,8 @@ wavepeek skill ./wavepeek-skill
 
 ## First run
 
+Run `wavepeek -V` for the version number or `wavepeek --version` for the full name and version. Git builds without a matching local release tag append `-dev+` and the first eight characters of the WavePeek commit ID.
+
 Start with a waveform dump. Example dumps are available from [Ondas fixtures](https://github.com/kleverhq/ondas-fixtures#installation). Follow its installation instructions to download and verify selected waveforms.
 
 Check the dump bounds and time unit:

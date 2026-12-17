@@ -153,13 +153,11 @@ def check(site: pathlib.Path, native_bin: pathlib.Path) -> None:
             page.goto(root, wait_until="networkidle")
             page.locator("#source-status").filter(has_text="Ready").wait_for()
 
-            version = subprocess.run(
-                [str(native_bin), "--version"],
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout.split()[-1].removeprefix("v")
-            assert page.locator(".playground").get_attribute("data-version") == version
+            version = run_native(native_bin, demo_dir, "-V")
+            assert version[0] == 0
+            assert run_browser(page, "-V") == version
+            package = version[1].strip().partition("-dev+")[0]
+            assert page.locator(".playground").get_attribute("data-version") == package
 
             info = "info --waves scr1_axi.fst"
             assert run_browser(page, info) == run_native(native_bin, demo_dir, info)

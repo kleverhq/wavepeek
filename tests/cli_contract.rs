@@ -949,23 +949,21 @@ fn extract_generic_help_is_self_descriptive() {
 
 #[test]
 fn version_flags_print_version_to_stdout() {
-    let mut short_command = wavepeek_cmd();
-
-    short_command
-        .arg("-V")
-        .assert()
-        .success()
-        .stdout(predicate::str::is_match(r"^\d+\.\d+\.\d+\n$").unwrap())
-        .stderr(predicate::str::is_empty());
-
-    let mut long_command = wavepeek_cmd();
-
-    long_command
-        .arg("--version")
-        .assert()
-        .success()
-        .stdout(predicate::str::is_match(r"^wavepeek v\d+\.\d+\.\d+\n$").unwrap())
-        .stderr(predicate::str::is_empty());
+    let version = env!("WAVEPEEK_VERSION");
+    let package = env!("CARGO_PKG_VERSION");
+    if version != package {
+        let sha = version.strip_prefix(&format!("{package}-dev+")).unwrap();
+        assert_eq!(sha.len(), 8);
+        assert!(sha.bytes().all(|b| b.is_ascii_hexdigit()));
+    }
+    for (flag, prefix) in [("-V", ""), ("--version", "wavepeek v")] {
+        wavepeek_cmd()
+            .arg(flag)
+            .assert()
+            .success()
+            .stdout(format!("{prefix}{version}\n"))
+            .stderr(predicate::str::is_empty());
+    }
 }
 
 #[test]

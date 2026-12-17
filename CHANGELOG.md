@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- In Git builds without a matching release tag, `-V` and `--version` include the short WavePeek commit ID.
+
 ## [4.0.0] - 2026-12-04
 
 ### Added

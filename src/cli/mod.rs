@@ -477,12 +477,12 @@ fn execute(
     };
 
     if cli.version_semver {
-        output::write_to(stdout, env!("CARGO_PKG_VERSION"))?;
+        output::write_to(stdout, env!("WAVEPEEK_VERSION"))?;
         return Ok(());
     }
 
     if cli.version_full {
-        output::write_to(stdout, concat!("wavepeek v", env!("CARGO_PKG_VERSION")))?;
+        output::write_to(stdout, concat!("wavepeek v", env!("WAVEPEEK_VERSION")))?;
         return Ok(());
     }
 

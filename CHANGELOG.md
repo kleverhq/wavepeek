@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-18
+
 ### Changed
 
 - In Git builds without a matching release tag, `-V` and `--version` include the short WavePeek commit ID.
+
+### Fixed
+
+- WavePeek can read FSDB files where a wire and an enum share a signal ID and use the same value encoding.
 
 ## [4.0.0] - 2026-12-04
 
@@ -274,7 +280,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial public release of `wavepeek` CLI.
 
-[Unreleased]: https://github.com/kleverhq/wavepeek/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/kleverhq/wavepeek/compare/v4.0.1...HEAD
+[4.0.1]: https://github.com/kleverhq/wavepeek/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/kleverhq/wavepeek/compare/v3.2.0...v4.0.0
 [3.2.0]: https://github.com/kleverhq/wavepeek/releases/tag/v3.2.0
 [3.1.0]: https://github.com/kleverhq/wavepeek/releases/tag/v3.1.0

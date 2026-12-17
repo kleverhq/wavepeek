@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.0/quickstart/">
+        <link rel="canonical" href="https://kleverhq.github.io/wavepeek/4.0.1/quickstart/">
       
       
         <link rel="prev" href="..">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../wavepeek-icon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../monochrome.css">
     
-    <script>__md_scope=new URL("/wavepeek/",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("/wavepeek/",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1724,6 +1724,7 @@ wavepeek skill ./wavepeek-skill
 `wavepeek skill &lt;DIRECTORY&gt;` extracts the complete, version-matched skill package into a new or empty directory. Install the entire extracted package according to your agent harness's skill rules. Replace the older skill entirely if the extracted version is newer.
 </code></pre>
 <h2 id="first-run">First run<a class="headerlink" href="#first-run" title="Permanent link">&para;</a></h2>
+<p>Run <code>wavepeek -V</code> for the version number or <code>wavepeek --version</code> for the full name and version. Git builds without a matching local release tag append <code>-dev+</code> and the first eight characters of the WavePeek commit ID.</p>
 <p>Start with a waveform dump. Example dumps are available from <a href="https://github.com/kleverhq/ondas-fixtures#installation">Ondas fixtures</a>. Follow its installation instructions to download and verify selected waveforms.</p>
 <p>Check the dump bounds and time unit:</p>
 <pre><code class="language-bash">wavepeek info --waves your_waves.fst

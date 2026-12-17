@@ -24,19 +24,19 @@ has_local 2>/dev/null || alias local=typeset
 set -u
 
 APP_NAME="wavepeek"
-APP_VERSION="4.0.0"
+APP_VERSION="4.0.1"
 if [ -n "${WAVEPEEK_DOWNLOAD_URL:-}" ]; then
     ARTIFACT_DOWNLOAD_URLS="$WAVEPEEK_DOWNLOAD_URL"
 elif [ -n "${INSTALLER_DOWNLOAD_URL:-}" ]; then
     ARTIFACT_DOWNLOAD_URLS="$INSTALLER_DOWNLOAD_URL"
 elif [ -n "${WAVEPEEK_INSTALLER_GHE_BASE_URL:-}" ]; then
     INSTALLER_BASE_URL="$WAVEPEEK_INSTALLER_GHE_BASE_URL"
-    ARTIFACT_DOWNLOAD_URLS="${INSTALLER_BASE_URL}/kleverhq/wavepeek/releases/download/v4.0.0"
+    ARTIFACT_DOWNLOAD_URLS="${INSTALLER_BASE_URL}/kleverhq/wavepeek/releases/download/v4.0.1"
 elif [ -n "${WAVEPEEK_INSTALLER_GITHUB_BASE_URL:-}" ]; then
     INSTALLER_BASE_URL="$WAVEPEEK_INSTALLER_GITHUB_BASE_URL"
-    ARTIFACT_DOWNLOAD_URLS="${INSTALLER_BASE_URL}/kleverhq/wavepeek/releases/download/v4.0.0"
+    ARTIFACT_DOWNLOAD_URLS="${INSTALLER_BASE_URL}/kleverhq/wavepeek/releases/download/v4.0.1"
 else
-    ARTIFACT_DOWNLOAD_URLS="https://github.com/kleverhq/wavepeek/releases/download/v4.0.0"
+    ARTIFACT_DOWNLOAD_URLS="https://github.com/kleverhq/wavepeek/releases/download/v4.0.1"
 fi
 if [ -n "${WAVEPEEK_PRINT_VERBOSE:-}" ]; then
     PRINT_VERBOSE="$WAVEPEEK_PRINT_VERBOSE"
@@ -66,7 +66,7 @@ fi
 AUTH_TOKEN="${WAVEPEEK_GITHUB_TOKEN:-}"
 
 read -r RECEIPT <<EORECEIPT
-{"binaries":["CARGO_DIST_BINS"],"binary_aliases":{},"cdylibs":["CARGO_DIST_DYLIBS"],"cstaticlibs":["CARGO_DIST_STATICLIBS"],"install_layout":"unspecified","install_prefix":"AXO_INSTALL_PREFIX","modify_path":true,"provider":{"source":"cargo-dist","version":"0.32.0"},"source":{"app_name":"wavepeek","name":"wavepeek","owner":"kleverhq","release_type":"github"},"version":"4.0.0"}
+{"binaries":["CARGO_DIST_BINS"],"binary_aliases":{},"cdylibs":["CARGO_DIST_DYLIBS"],"cstaticlibs":["CARGO_DIST_STATICLIBS"],"install_layout":"unspecified","install_prefix":"AXO_INSTALL_PREFIX","modify_path":true,"provider":{"source":"cargo-dist","version":"0.32.0"},"source":{"app_name":"wavepeek","name":"wavepeek","owner":"kleverhq","release_type":"github"},"version":"4.0.1"}
 EORECEIPT
 
 # Some Linux distributions don't set HOME
@@ -120,10 +120,10 @@ usage() {
     cat <<EOF
 wavepeek-installer.sh
 
-The installer for wavepeek 4.0.0
+The installer for wavepeek 4.0.1
 
 This script detects what platform you're on and fetches an appropriate archive from
-https://github.com/kleverhq/wavepeek/releases/download/v4.0.0
+https://github.com/kleverhq/wavepeek/releases/download/v4.0.1
 then unpacks the binaries and installs them to the first of the following locations
 
     \$XDG_BIN_HOME
@@ -228,7 +228,7 @@ download_binary_and_run_installer() {
             _arch="aarch64-apple-darwin"
             _zip_ext=".tar.gz"
             _checksum_style="sha256"
-            _checksum_value="8a403a1f19220a8433313fe77f69568b40611108ee683ebdebbb7bfbc9dbb3d4"
+            _checksum_value="0fbc94a906bb07b2aedbe94cd63c36b7fba248258b33e546b0032fa240976aa1"
             _bins="wavepeek"
             _bins_js_array='"wavepeek"'
             _libs=""
@@ -242,7 +242,7 @@ download_binary_and_run_installer() {
             _arch="aarch64-unknown-linux-gnu"
             _zip_ext=".tar.gz"
             _checksum_style="sha256"
-            _checksum_value="029766654bf62a30201c0b4a5801b888dc3c2c2978249041d9d78314c2ccee03"
+            _checksum_value="10b96f8b370429a07f247d4a49a36df46216052f0abe394dd379e99fa6ccd3cd"
             _bins="wavepeek"
             _bins_js_array='"wavepeek"'
             _libs=""
@@ -256,7 +256,7 @@ download_binary_and_run_installer() {
             _arch="x86_64-apple-darwin"
             _zip_ext=".tar.gz"
             _checksum_style="sha256"
-            _checksum_value="409ee6e61f10cc86dbc5d863353a24838bd7f367e6d49ab7e5b59974b54e61f8"
+            _checksum_value="f08d62497e5bcdb81634f4ca9be37312642137a9283489d9466ef2721613a60d"
             _bins="wavepeek"
             _bins_js_array='"wavepeek"'
             _libs=""
@@ -270,7 +270,7 @@ download_binary_and_run_installer() {
             _arch="x86_64-pc-windows-msvc"
             _zip_ext=".zip"
             _checksum_style="sha256"
-            _checksum_value="e064e948d29f46078f46a486a1915633f175d12cbbada7713f602397750e3049"
+            _checksum_value="fddafe6f6590b3eaf8e42a49b1ef4a33c9fe140b7be499ec917e2fcc346d6ebb"
             _bins="wavepeek.exe"
             _bins_js_array='"wavepeek.exe"'
             _libs=""
@@ -284,7 +284,7 @@ download_binary_and_run_installer() {
             _arch="x86_64-unknown-linux-gnu"
             _zip_ext=".tar.gz"
             _checksum_style="sha256"
-            _checksum_value="fc81630f51d23a1b00d4cbdfde5748a3ef71d4d572b58c9eaee1c4b0c87c3591"
+            _checksum_value="67c7d782a599afc97c91a29bad7c85a66117426232d608080d5c8dd441204240"
             _bins="wavepeek"
             _bins_js_array='"wavepeek"'
             _libs=""
@@ -298,7 +298,7 @@ download_binary_and_run_installer() {
             _arch="x86_64-unknown-linux-musl-static"
             _zip_ext=".tar.gz"
             _checksum_style="sha256"
-            _checksum_value="54a9e53691a266cc69442de4039461762bae85eeabe80792667d17c5dabe335b"
+            _checksum_value="e7570037c5cfcefae6f74e094ce72c13b73fa7c66df5387dba431a66b49ab4dc"
             _bins="wavepeek"
             _bins_js_array='"wavepeek"'
             _libs=""
